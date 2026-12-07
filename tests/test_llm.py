@@ -62,3 +62,14 @@ def test_resumed_job_keeps_what_was_spent(tmp_path):
     again = UsageLog.for_job(tmp_path, budget_usd=5.0)
     assert again.spent_usd == pytest.approx(0.5)
     assert again.remaining_usd == pytest.approx(4.5)
+
+
+def test_resume_skips_a_truncated_usage_line(tmp_path):
+    log = tmp_path / "logs" / "llm_usage.jsonl"
+    log.parent.mkdir()
+    log.write_text(
+        json.dumps({"agent": "brief", "cost_usd": 0.25}) + "\n" + '{"agent": "brief", "cost_u',
+        encoding="utf-8",
+    )
+    usage = UsageLog.for_job(tmp_path, budget_usd=1.0)
+    assert usage.spent_usd == pytest.approx(0.25)

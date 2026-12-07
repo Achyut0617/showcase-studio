@@ -77,8 +77,14 @@ class UsageLog:
         spent = 0.0
         if path.exists():  # resumed job: keep counting from what was already spent
             for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    spent += json.loads(line)["cost_usd"]
+                if not line.strip():
+                    continue
+                try:
+                    spent += float(json.loads(line)["cost_usd"])
+                except (ValueError, KeyError, TypeError):
+                    # a run killed mid-write leaves a cut-off last line: skip it
+                    # rather than making the whole job impossible to resume
+                    continue
         return cls(path, budget_usd, spent)
 
     @property
