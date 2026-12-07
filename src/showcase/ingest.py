@@ -80,6 +80,8 @@ MANIFESTS = frozenset(
         "Cargo.toml", "go.mod", "CMakeLists.txt", "Makefile", "platformio.ini",
         "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml",
         "Gemfile", "composer.json", "pubspec.yaml", "*.csproj", "*.sln",
+        "mix.exs", "Project.toml", "build.zig", "deno.json", "deno.jsonc", "Package.swift",
+        "dune-project", "*.cabal", "*.gemspec", "*.nimble",
     }
 )
 

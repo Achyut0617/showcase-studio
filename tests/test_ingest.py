@@ -260,3 +260,13 @@ def test_detect_more_languages(tmp_path, name, lang):
 def test_detect_php_and_lua_shebangs(tmp_path):
     assert detect_language(write(tmp_path, "tool", "#!/usr/bin/env php\n")) == "PHP"
     assert detect_language(write(tmp_path, "run", "#!/usr/bin/lua5.4\n")) == "Lua"
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    ["mix.exs", "Project.toml", "build.zig", "deno.json", "Package.swift", "app.cabal",
+     "gem.gemspec"],
+)
+def test_more_ecosystem_manifests_found(project, manifest):
+    write(project, manifest, "x\n")
+    assert manifest in scan_tree(project)["manifests"]
