@@ -82,3 +82,10 @@ def test_failed_save_leaves_no_temp_file_and_keeps_old_json(tmp_path):
         job.save()
     assert list(job.path.glob(".job-*.tmp")) == []
     assert (job.path / "job.json").read_text() == before
+
+
+def test_load_accepts_the_job_json_path(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    loaded = Job.load(job.path / "job.json")
+    assert loaded.path == job.path
+    assert loaded.project_name == "nearbyconnect"

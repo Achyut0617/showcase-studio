@@ -55,7 +55,10 @@ class Job:
 
     @classmethod
     def load(cls, path: Path) -> Job:
+        """Load a job from its folder (or from the path of its job.json)."""
         path = Path(path)
+        if path.name == JOB_FILE and path.is_file():
+            path = path.parent
         file = path / JOB_FILE
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
