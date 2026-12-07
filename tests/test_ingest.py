@@ -222,3 +222,14 @@ def test_lock_files_are_generated_not_data(project):
     langs = scan_tree(project)["languages"]
     assert langs["Lockfile"]["kind"] == "generated"
     assert "JSON" not in langs or langs["JSON"]["lines"] < 10
+
+
+def test_slow_rev_parse_does_not_fail_a_good_clone(tmp_path):
+    def fake_run(args, **kwargs):
+        if "clone" in args:
+            (tmp_path / "repo").mkdir()
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise subprocess.TimeoutExpired(args, kwargs.get("timeout", 60))
+
+    info = fetch_source("https://github.com/a/b", tmp_path / "repo", runner=fake_run)
+    assert info == {"kind": "git", "commit": None}

@@ -285,9 +285,12 @@ def _clone(source: str, dest: Path, timeout: int, runner: Runner) -> dict:
     if result.returncode != 0:
         tail = (result.stderr or "").strip().splitlines()[-3:]
         raise IngestError(f"git clone failed for {source}: {' '.join(tail)}")
-    head = runner(
-        ["git", "-C", str(dest), "rev-parse", "HEAD"],
-        env=env, capture_output=True, text=True, timeout=60,
-    )
-    commit = head.stdout.strip() if head.returncode == 0 else None
+    try:
+        head = runner(
+            ["git", "-C", str(dest), "rev-parse", "HEAD"],
+            env=env, capture_output=True, text=True, timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        head = None  # the clone worked; a missing commit id is not worth failing for
+    commit = head.stdout.strip() if head is not None and head.returncode == 0 else None
     return {"kind": "git", "commit": commit}
