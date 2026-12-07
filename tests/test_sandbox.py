@@ -51,3 +51,12 @@ def test_root_filesystem_is_read_only_by_default(tmp_path):
 def test_read_only_can_be_disabled(tmp_path):
     args = docker_run_args("img", tmp_path, ["true"], SandboxLimits(read_only=False))
     assert "--read-only" not in args and "--tmpfs" not in args
+
+
+def test_image_keeps_tool_caches_in_writable_tmp():
+    from pathlib import Path
+
+    dockerfile = (Path(__file__).parents[1] / "sandbox" / "Dockerfile").read_text()
+    for setting in ("PIP_NO_CACHE_DIR=1", "XDG_CACHE_HOME=/tmp/", "npm_config_cache=/tmp/"):
+        assert setting in dockerfile
+    assert "PYTHONDONTWRITEBYTECODE=1" in dockerfile

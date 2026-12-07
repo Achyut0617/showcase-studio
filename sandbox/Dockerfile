@@ -8,6 +8,16 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 runner
 
+# The root filesystem is read-only at run time and only /tmp is writable, so
+# point every tool cache there instead of the runner's home folder.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    XDG_CACHE_HOME=/tmp/.cache \
+    npm_config_cache=/tmp/.npm \
+    npm_config_update_notifier=false
+
 WORKDIR /work
 USER runner
 CMD ["bash"]
