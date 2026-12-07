@@ -72,3 +72,13 @@ def test_load_rejects_unknown_stage_status(tmp_path, sample_source):
     (job.path / "job.json").write_text(json.dumps(data))
     with pytest.raises(JobError, match="unknown status"):
         Job.load(job.path)
+
+
+def test_failed_save_leaves_no_temp_file_and_keeps_old_json(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    before = (job.path / "job.json").read_text()
+    job.stages["analyze"] = {"status": "done", "bad": object()}  # not JSON-serialisable
+    with pytest.raises(TypeError):
+        job.save()
+    assert list(job.path.glob(".job-*.tmp")) == []
+    assert (job.path / "job.json").read_text() == before

@@ -78,9 +78,13 @@ class Job:
         data = asdict(self)
         data.pop("path")
         fd, tmp = tempfile.mkstemp(dir=self.path, prefix=".job-", suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2)
-        os.replace(tmp, self.path / JOB_FILE)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+            os.replace(tmp, self.path / JOB_FILE)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)  # never leave .job-*.tmp litter behind
+            raise
 
     def set_stage(
         self, name: str, status: str, error: str | None = None, seconds: float | None = None
