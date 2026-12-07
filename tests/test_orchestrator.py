@@ -102,3 +102,18 @@ def test_ctrl_c_marks_the_stage_failed_and_reraises(tmp_path, make_job):
     reloaded = Job.load(job.path)
     assert reloaded.status_of("analyze") == "failed"
     assert reloaded.stages["analyze"]["error"] == "interrupted"
+
+
+def test_approve_rejects_a_blank_reviewer(tmp_path, make_job):
+    job = make_job(tmp_path)
+    with pytest.raises(ValueError):
+        approve(job, by="   ")
+    assert not (job.path / "publish" / "approval.json").exists()
+
+
+def test_approve_recreates_a_missing_publish_folder(tmp_path, make_job):
+    job = make_job(tmp_path)
+    (job.path / "publish").rmdir()
+    approve(job, by="achyut")
+    record = json.loads((job.path / "publish" / "approval.json").read_text())
+    assert record["approved_by"] == "achyut"

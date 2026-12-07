@@ -38,6 +38,10 @@ def run_job(job: Job, stages: list[Stage]) -> str:
 
 def approve(job: Job, by: str = "achyut") -> None:
     """Record the author's approval so the publish stage may run."""
+    by = by.strip()
+    if not by:
+        raise ValueError("approve needs a reviewer name (--by)")
     record = {"approved_by": by, "approved_at": datetime.now().isoformat(timespec="seconds")}
     approval = job.path / "publish" / APPROVAL_FILE
+    approval.parent.mkdir(exist_ok=True)  # an old or hand-made job may lack publish/
     approval.write_text(json.dumps(record, indent=2), encoding="utf-8")
