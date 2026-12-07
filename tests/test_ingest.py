@@ -270,3 +270,17 @@ def test_detect_php_and_lua_shebangs(tmp_path):
 def test_more_ecosystem_manifests_found(project, manifest):
     write(project, manifest, "x\n")
     assert manifest in scan_tree(project)["manifests"]
+
+
+@pytest.mark.parametrize(
+    "name,sensitive",
+    [
+        (".git-credentials", True), (".htpasswd", True), ("secrets.yml", True),
+        ("secret.json", True), ("prod.tfvars", True), ("terraform.tfstate", True),
+        ("terraform.tfstate.backup", True), ("vault.kdbx", True), ("office.ovpn", True),
+        ("kubeconfig", True), ("secrets.yml.example", False), ("secrets.py", False),
+    ],
+)
+def test_more_secret_files_flagged(project, name, sensitive):
+    write(project, name, "x\n")
+    assert (name in scan_tree(project)["sensitive_files"]) is sensitive
