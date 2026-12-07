@@ -233,3 +233,13 @@ def test_slow_rev_parse_does_not_fail_a_good_clone(tmp_path):
 
     info = fetch_source("https://github.com/a/b", tmp_path / "repo", runner=fake_run)
     assert info == {"kind": "git", "commit": None}
+
+
+@pytest.mark.parametrize(
+    "cache_dir", [".svelte-kit", ".turbo", ".angular", ".parcel-cache", ".expo", ".cache"]
+)
+def test_framework_cache_dirs_are_skipped(project, cache_dir):
+    write(project, f"{cache_dir}/output/bundle.js", "var x = 1;\n" * 1000)
+    scan = scan_tree(project)
+    assert not any(f["path"].startswith(cache_dir) for f in scan["files"])
+    assert cache_dir in scan["skipped_dirs"]

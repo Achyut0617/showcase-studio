@@ -20,7 +20,8 @@ SKIP_DIRS = frozenset(
         ".git", ".hg", ".svn", "node_modules", "bower_components", ".venv", "venv", "env",
         "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", "dist",
         "build", "target", ".next", ".nuxt", ".gradle", ".idea", ".vscode", "coverage",
-        ".pio", ".dart_tool", "Pods", ".terraform",
+        ".pio", ".dart_tool", "Pods", ".terraform", ".svelte-kit", ".turbo", ".angular",
+        ".parcel-cache", ".nyc_output", ".expo", ".eggs", "site-packages", ".cache",
     }
 )
 
