@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ from showcase import __version__
 from showcase.docs import DocsError, WriteDocsStage
 from showcase.job import Job, JobError
 from showcase.orchestrator import approve, run_job
-from showcase.stages import STAGE_ORDER, default_stages
+from showcase.stages import APPROVAL_FILE, STAGE_ORDER, default_stages
 
 
 def _print_status(job: Job, final: str | None = None) -> None:
@@ -22,10 +23,22 @@ def _print_status(job: Job, final: str | None = None) -> None:
         error = f"  ({entry['error']})" if entry.get("error") else ""
         took = f"  {entry['seconds']:.1f}s" if "seconds" in entry else ""
         print(f"  {name:<15} {job.status_of(name):<17}{took}{error}")
+    print(f"approval: {_approval_line(job)}")
     if final:
         print(f"status: {final}")
         if final == "waiting_approval":
             print(f"next: showcase approve {job.path}  then  showcase resume {job.path}")
+
+
+def _approval_line(job: Job) -> str:
+    file = job.path / "publish" / APPROVAL_FILE
+    if not file.is_file():
+        return "not yet approved"
+    try:
+        record = json.loads(file.read_text(encoding="utf-8"))
+        return f"approved by {record['approved_by']} at {record['approved_at']}"
+    except (ValueError, KeyError, TypeError, OSError):
+        return f"approved ({APPROVAL_FILE} unreadable)"
 
 
 def _list_jobs(jobs_dir: Path) -> None:

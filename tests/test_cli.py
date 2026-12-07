@@ -143,3 +143,15 @@ def test_jobs_dir_defaults_to_env_var(tmp_path, monkeypatch, capsys, sample_sour
     capsys.readouterr()
     main(["list"])
     assert "nearbyconnect-" in capsys.readouterr().out
+
+
+def test_status_shows_who_approved(tmp_path, capsys, sample_source):
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    capsys.readouterr()
+    main(["status", job_dir])
+    assert "approval: not yet approved" in capsys.readouterr().out
+    main(["approve", job_dir, "--by", "reviewer"])
+    capsys.readouterr()
+    main(["status", job_dir])
+    assert "approval: approved by reviewer at " in capsys.readouterr().out
