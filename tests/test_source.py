@@ -28,3 +28,13 @@ def test_empty_source_raises():
 def test_source_with_no_usable_characters_raises():
     with pytest.raises(ValueError):
         project_name_from_source("https://github.com/!!!/")
+
+
+def test_dot_paths_use_the_folder_they_point_to(tmp_path, monkeypatch):
+    project = tmp_path / "Revivo_App"
+    (project / "sub").mkdir(parents=True)
+    monkeypatch.chdir(project)
+    assert project_name_from_source(".") == "revivo-app"
+    assert project_name_from_source("./") == "revivo-app"
+    monkeypatch.chdir(project / "sub")
+    assert project_name_from_source("..") == "revivo-app"
