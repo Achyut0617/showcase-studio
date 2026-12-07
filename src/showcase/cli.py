@@ -91,6 +91,9 @@ def main(argv: list[str] | None = None) -> int:
     except (JobError, DocsError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("interrupted - run `showcase resume <job>` to continue", file=sys.stderr)
+        return 130
     return 1 if final == "failed" else 0
 
 

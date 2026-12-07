@@ -116,3 +116,21 @@ def test_docs_command_before_analyze_is_a_clean_error(tmp_path, sample_source, c
     job = Job.create(sample_source, tmp_path / "jobs")
     assert main(["docs", str(job.path)]) == 2
     assert "ingest.json not found" in capsys.readouterr().err
+
+
+def test_ctrl_c_exits_130_with_a_resume_hint(tmp_path, monkeypatch, capsys, sample_source):
+    from showcase import cli
+    from showcase.stages import StubStage, default_stages
+
+    class Interrupted(StubStage):
+        def run(self, job):
+            raise KeyboardInterrupt
+
+    def stages():
+        s = default_stages()
+        s[0] = Interrupted("analyze")
+        return s
+
+    monkeypatch.setattr(cli, "default_stages", stages)
+    assert main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")]) == 130
+    assert "showcase resume" in capsys.readouterr().err

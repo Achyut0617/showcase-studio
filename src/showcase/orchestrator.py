@@ -22,6 +22,11 @@ def run_job(job: Job, stages: list[Stage]) -> str:
         except ApprovalRequired:
             job.set_stage(stage.name, "waiting_approval")
             return "waiting_approval"
+        except KeyboardInterrupt:  # Ctrl-C: don't leave the stage stuck at "running"
+            job.set_stage(
+                stage.name, "failed", error="interrupted", seconds=time.monotonic() - started
+            )
+            raise
         except Exception as exc:  # any agent failure stops the job, resumable later
             job.set_stage(
                 stage.name, "failed", error=str(exc), seconds=time.monotonic() - started

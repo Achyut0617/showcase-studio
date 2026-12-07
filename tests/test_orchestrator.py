@@ -88,3 +88,17 @@ def test_default_pipeline_writes_docs(tmp_path, sample_source):
     assert run_job(job, stages) == "waiting_approval"
     assert job.status_of("write_docs") == "done"
     assert (job.path / "docs" / "README.md").exists()
+
+
+def test_ctrl_c_marks_the_stage_failed_and_reraises(tmp_path, make_job):
+    job = make_job(tmp_path)
+
+    class Interrupted(StubStage):
+        def run(self, job):
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        run_job(job, [Interrupted("analyze")])
+    reloaded = Job.load(job.path)
+    assert reloaded.status_of("analyze") == "failed"
+    assert reloaded.stages["analyze"]["error"] == "interrupted"
