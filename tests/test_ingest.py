@@ -243,3 +243,20 @@ def test_framework_cache_dirs_are_skipped(project, cache_dir):
     scan = scan_tree(project)
     assert not any(f["path"].startswith(cache_dir) for f in scan["files"])
     assert cache_dir in scan["skipped_dirs"]
+
+
+@pytest.mark.parametrize(
+    "name,lang",
+    [
+        ("model.jl", "Julia"), ("app.ex", "Elixir"), ("Main.hs", "Haskell"),
+        ("core.clj", "Clojure"), ("main.zig", "Zig"), ("tool.pl", "Perl"),
+        ("kernel.cu", "CUDA"), ("main.tf", "Terraform"), ("schema.graphql", "GraphQL"),
+    ],
+)
+def test_detect_more_languages(tmp_path, name, lang):
+    assert detect_language(write(tmp_path, name, "x\n")) == lang
+
+
+def test_detect_php_and_lua_shebangs(tmp_path):
+    assert detect_language(write(tmp_path, "tool", "#!/usr/bin/env php\n")) == "PHP"
+    assert detect_language(write(tmp_path, "run", "#!/usr/bin/lua5.4\n")) == "Lua"

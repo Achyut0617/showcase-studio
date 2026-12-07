@@ -47,6 +47,12 @@ _EXT: dict[str, tuple[str, str]] = {
     ".json": ("JSON", "data"), ".yaml": ("YAML", "data"), ".yml": ("YAML", "data"),
     ".toml": ("TOML", "data"), ".xml": ("XML", "data"), ".ini": ("INI", "data"),
     ".csv": ("CSV", "data"), ".proto": ("Protocol Buffers", "code"),
+    ".jl": ("Julia", "code"), ".ex": ("Elixir", "code"), ".exs": ("Elixir", "code"),
+    ".erl": ("Erlang", "code"), ".hs": ("Haskell", "code"), ".clj": ("Clojure", "code"),
+    ".zig": ("Zig", "code"), ".nim": ("Nim", "code"), ".pl": ("Perl", "code"),
+    ".pm": ("Perl", "code"), ".groovy": ("Groovy", "code"), ".gradle": ("Groovy", "build"),
+    ".fs": ("F#", "code"), ".ml": ("OCaml", "code"), ".cu": ("CUDA", "code"),
+    ".tf": ("Terraform", "code"), ".graphql": ("GraphQL", "code"), ".gql": ("GraphQL", "code"),
     ".md": ("Markdown", "docs"), ".rst": ("reStructuredText", "docs"),
     ".txt": ("Text", "docs"),
 }
@@ -63,10 +69,9 @@ _NAMES: dict[str, tuple[str, str]] = {
 }
 _SHEBANG = {
     "python": "Python", "node": "JavaScript", "bash": "Shell", "sh": "Shell",
-    "zsh": "Shell", "ruby": "Ruby", "perl": "Perl",
+    "zsh": "Shell", "ruby": "Ruby", "perl": "Perl", "php": "PHP", "lua": "Lua",
 }
 _KIND = {lang: kind for lang, kind in [*_EXT.values(), *_NAMES.values()]}
-_KIND.update({"Perl": "code"})
 
 MANIFESTS = frozenset(
     {
