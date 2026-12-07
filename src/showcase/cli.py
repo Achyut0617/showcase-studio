@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -43,15 +44,21 @@ def _list_jobs(jobs_dir: Path) -> None:
         print(f"  {job.path.name:<40} {state}")
 
 
+def _default_jobs_dir() -> Path:
+    """Where jobs live unless --jobs-dir says otherwise: $SHOWCASE_JOBS_DIR or ./jobs."""
+    return Path(os.environ.get("SHOWCASE_JOBS_DIR") or "jobs")
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="showcase", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
+    jobs_help = "folder holding the jobs (default: $SHOWCASE_JOBS_DIR or ./jobs)"
     run = sub.add_parser("run", help="start a new job for a GitHub URL or local folder")
     run.add_argument("source")
-    run.add_argument("--jobs-dir", default="jobs", type=Path)
+    run.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
-    ls.add_argument("--jobs-dir", default="jobs", type=Path)
+    ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     for name, help_text in (
         ("resume", "continue a job from its first unfinished stage"),
         ("status", "show each stage's status"),

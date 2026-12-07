@@ -46,7 +46,8 @@ showcase list                                               # every job and wher
 showcase --version
 ```
 
-`status` prints the job's source, each stage's state and how long each finished stage took.
+Jobs go to `./jobs` unless `--jobs-dir` or the `SHOWCASE_JOBS_DIR` environment variable
+says otherwise. `status` prints the job's source, each stage's state and how long each finished stage took.
 
 Build the sandbox image (untrusted projects only ever run inside it, with no network,
 no capabilities and a read-only root filesystem):

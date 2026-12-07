@@ -134,3 +134,12 @@ def test_ctrl_c_exits_130_with_a_resume_hint(tmp_path, monkeypatch, capsys, samp
     monkeypatch.setattr(cli, "default_stages", stages)
     assert main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")]) == 130
     assert "showcase resume" in capsys.readouterr().err
+
+
+def test_jobs_dir_defaults_to_env_var(tmp_path, monkeypatch, capsys, sample_source):
+    monkeypatch.setenv("SHOWCASE_JOBS_DIR", str(tmp_path / "elsewhere"))
+    assert main(["run", sample_source]) == 0
+    assert len(list((tmp_path / "elsewhere").iterdir())) == 1
+    capsys.readouterr()
+    main(["list"])
+    assert "nearbyconnect-" in capsys.readouterr().out
