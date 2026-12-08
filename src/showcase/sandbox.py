@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _MEMORY = re.compile(r"[1-9][0-9]*[bkmg]?", re.IGNORECASE)
 
 
@@ -35,19 +36,25 @@ def docker_run_args(
     input_dir: Path,
     command: list[str],
     limits: SandboxLimits = SandboxLimits(),  # noqa: B008 - frozen dataclass, safe default
+    env: dict[str, str] | None = None,
 ) -> list[str]:
     """Return the argument list (never a shell string) for one sandboxed run.
 
     Only the job's input folder is mounted, at /work. Network is off unless
     ``limits.network`` is True. The container runs as the non-root ``runner``
     user with every capability dropped, on a read-only root filesystem
-    unless ``limits.read_only`` is False.
+    unless ``limits.read_only`` is False. Only the variables in ``env`` are
+    passed in; the host environment never leaks into the container.
     """
     args = ["docker", "run", "--rm"]
     if not limits.network:
         args += ["--network", "none"]
     if limits.read_only:
         args += ["--read-only", "--tmpfs", f"/tmp:rw,size={limits.tmp_size}"]
+    for name, value in (env or {}).items():
+        if not _ENV_NAME.fullmatch(name):
+            raise ValueError(f"invalid environment variable name {name!r}")
+        args += ["-e", f"{name}={value}"]
     args += [
         "--memory", limits.memory,
         "--cpus", str(limits.cpus),

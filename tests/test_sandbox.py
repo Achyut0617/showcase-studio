@@ -89,3 +89,20 @@ def test_default_tmp_size_is_512m(tmp_path):
 def test_bad_tmp_size_is_rejected():
     with pytest.raises(ValueError):
         SandboxLimits(tmp_size="big")
+
+
+def test_env_vars_are_passed_explicitly(tmp_path):
+    args = docker_run_args("img", tmp_path, ["true"], env={"APP_ENV": "demo", "PORT": "8000"})
+    p = pairs(args)
+    assert ("-e", "APP_ENV=demo") in p and ("-e", "PORT=8000") in p
+    assert args.index("-e") < args.index("img")
+
+
+def test_no_env_means_no_env_flags(tmp_path):
+    assert "-e" not in docker_run_args("img", tmp_path, ["true"])
+
+
+@pytest.mark.parametrize("name", ["", "1ABC", "A-B", "A=B", "A B"])
+def test_bad_env_names_are_rejected(tmp_path, name):
+    with pytest.raises(ValueError):
+        docker_run_args("img", tmp_path, ["true"], env={name: "x"})
