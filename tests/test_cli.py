@@ -164,3 +164,24 @@ def test_status_shows_total_time_and_next_stage(tmp_path, capsys, sample_source)
     assert main(["status", job_dir]) == 0
     out = capsys.readouterr().out
     assert "total: " in out and "next stage: publish" in out
+
+
+def test_reset_command_reopens_stages(tmp_path, capsys, sample_source):
+    from showcase.job import Job
+
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    main(["approve", job_dir])
+    capsys.readouterr()
+    assert main(["reset", job_dir, "--from", "write_docs"]) == 0
+    out = capsys.readouterr().out
+    assert "approval withdrawn" in out and "showcase resume" in out
+    job = Job.load(job_dir)
+    assert job.status_of("analyze") == "done" and job.status_of("write_docs") == "pending"
+
+
+def test_reset_rejects_unknown_stage(tmp_path, capsys, sample_source):
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    with pytest.raises(SystemExit):
+        main(["reset", job_dir, "--from", "nope"])
