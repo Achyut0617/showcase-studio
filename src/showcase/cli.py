@@ -24,6 +24,8 @@ def _print_status(job: Job, final: str | None = None) -> None:
         took = f"  {entry['seconds']:.1f}s" if "seconds" in entry else ""
         print(f"  {name:<15} {job.status_of(name):<17}{took}{error}")
     print(f"approval: {_approval_line(job)}")
+    upcoming = job.next_stage(STAGE_ORDER)
+    print(f"total: {job.total_seconds():.1f}s  next stage: {upcoming or '(none - all done)'}")
     if final:
         print(f"status: {final}")
         if final == "waiting_approval":

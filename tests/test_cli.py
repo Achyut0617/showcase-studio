@@ -155,3 +155,12 @@ def test_status_shows_who_approved(tmp_path, capsys, sample_source):
     capsys.readouterr()
     main(["status", job_dir])
     assert "approval: approved by reviewer at " in capsys.readouterr().out
+
+
+def test_status_shows_total_time_and_next_stage(tmp_path, capsys, sample_source):
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    capsys.readouterr()
+    assert main(["status", job_dir]) == 0
+    out = capsys.readouterr().out
+    assert "total: " in out and "next stage: publish" in out
