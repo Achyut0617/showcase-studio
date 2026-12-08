@@ -80,7 +80,8 @@ def _list_jobs(jobs_dir: Path) -> None:
             continue
         current = job.next_stage(STAGE_ORDER)
         state = f"{current}: {job.status_of(current)}" if current else "done"
-        print(f"  {job.path.name:<40} {state}")
+        approved = "  approved" if (job.path / "publish" / APPROVAL_FILE).is_file() else ""
+        print(f"  {job.path.name:<40} {state:<28} {job.total_seconds():>7.1f}s{approved}")
 
 
 def _list_stages() -> None:

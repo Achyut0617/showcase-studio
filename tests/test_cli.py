@@ -223,3 +223,17 @@ def test_stages_command_lists_pipeline_in_order(capsys):
     assert "agent" in lines[0]  # analyze is built
     assert "stub" in lines[1]  # research_style is not yet
     assert "gate" in lines[-1]
+
+
+def test_list_shows_time_and_approval(tmp_path, capsys, sample_source):
+    jobs = str(tmp_path / "jobs")
+    main(["run", sample_source, "--jobs-dir", jobs])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    capsys.readouterr()
+    main(["list", "--jobs-dir", jobs])
+    line = capsys.readouterr().out.strip()
+    assert "publish: waiting_approval" in line and line.split()[-1].endswith("s")
+    main(["approve", job_dir])
+    capsys.readouterr()
+    main(["list", "--jobs-dir", jobs])
+    assert capsys.readouterr().out.rstrip().endswith("approved")
