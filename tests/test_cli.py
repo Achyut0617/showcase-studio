@@ -185,3 +185,14 @@ def test_reset_rejects_unknown_stage(tmp_path, capsys, sample_source):
     job_dir = str(next((tmp_path / "jobs").iterdir()))
     with pytest.raises(SystemExit):
         main(["reset", job_dir, "--from", "nope"])
+
+
+def test_run_until_stops_early_and_resume_continues(tmp_path, capsys, sample_source):
+    code = main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs"), "--until", "analyze"])
+    out = capsys.readouterr().out
+    assert code == 0 and "status: stopped" in out and "showcase resume" in out
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    assert main(["resume", job_dir, "--until", "write_docs"]) == 0
+    assert "status: stopped" in capsys.readouterr().out
+    assert main(["resume", job_dir]) == 0
+    assert "waiting_approval" in capsys.readouterr().out

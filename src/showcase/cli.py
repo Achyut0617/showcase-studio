@@ -30,6 +30,8 @@ def _print_status(job: Job, final: str | None = None) -> None:
         print(f"status: {final}")
         if final == "waiting_approval":
             print(f"next: showcase approve {job.path}  then  showcase resume {job.path}")
+        elif final == "stopped":
+            print(f"next: showcase resume {job.path}  to run the remaining stages")
 
 
 def _approval_line(job: Job) -> str:
@@ -72,6 +74,8 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="start a new job for a GitHub URL or local folder")
     run.add_argument("source")
     run.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
+    until_help = "stop after this stage is done (e.g. --until write_docs)"
+    run.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
     ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     for name, help_text in (
@@ -83,6 +87,8 @@ def _parser() -> argparse.ArgumentParser:
     ):
         sp = sub.add_parser(name, help=help_text)
         sp.add_argument("job_dir", type=Path)
+        if name == "resume":
+            sp.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
         if name == "approve":
             sp.add_argument("--by", default="achyut", help="who approved (default: achyut)")
         if name == "reset":
@@ -97,14 +103,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "run":
             job = Job.create(args.source, args.jobs_dir)
-            final = run_job(job, default_stages())
+            final = run_job(job, default_stages(), until=args.until)
             _print_status(job, final)
         elif args.command == "list":
             _list_jobs(args.jobs_dir)
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":
-                final = run_job(job, default_stages())
+                final = run_job(job, default_stages(), until=args.until)
                 _print_status(job, final)
             elif args.command == "status":
                 _print_status(job)
