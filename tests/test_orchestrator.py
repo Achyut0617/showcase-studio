@@ -135,3 +135,19 @@ def test_reset_without_approval_reports_none_withdrawn(tmp_path, make_job):
     job = make_job(tmp_path)
     run_job(job, default_stages())
     assert reset(job, "analyze")[1] is False
+
+
+def test_until_stops_after_the_named_stage(tmp_path, make_job):
+    job = make_job(tmp_path)
+    assert run_job(job, default_stages(), until="write_docs") == "stopped"
+    assert job.status_of("write_docs") == "done"
+    assert job.status_of("run") == "pending"
+    assert run_job(job, default_stages(), until="write_docs") == "stopped"  # already there
+    assert run_job(job, default_stages()) == "waiting_approval"
+
+
+def test_until_unknown_stage_raises_before_running(tmp_path, make_job):
+    job = make_job(tmp_path)
+    with pytest.raises(ValueError, match="unknown stage"):
+        run_job(job, default_stages(), until="nope")
+    assert job.stages == {}

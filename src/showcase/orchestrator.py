@@ -10,10 +10,19 @@ from showcase.job import Job
 from showcase.stages import APPROVAL_FILE, STAGE_ORDER, ApprovalRequired, Stage
 
 
-def run_job(job: Job, stages: list[Stage]) -> str:
-    """Run every stage not yet done. Returns "done", "failed" or "waiting_approval"."""
+def run_job(job: Job, stages: list[Stage], until: str | None = None) -> str:
+    """Run every stage not yet done.
+
+    With ``until`` set, stop once that stage is done and return "stopped" if
+    later stages remain. Otherwise returns "done", "failed" or "waiting_approval".
+    """
+    names = [s.name for s in stages]
+    if until is not None and until not in names:
+        raise ValueError(f"unknown stage {until!r}; expected one of {', '.join(names)}")
     for stage in stages:
         if job.status_of(stage.name) == "done":
+            if stage.name == until and stage is not stages[-1]:
+                return "stopped"
             continue
         job.set_stage(stage.name, "running")
         started = time.monotonic()
@@ -33,6 +42,8 @@ def run_job(job: Job, stages: list[Stage]) -> str:
             )
             return "failed"
         job.set_stage(stage.name, "done", seconds=time.monotonic() - started)
+        if stage.name == until and stage is not stages[-1]:
+            return "stopped"
     return "done"
 
 
