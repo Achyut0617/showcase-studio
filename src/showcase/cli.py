@@ -1,4 +1,4 @@
-"""Command line: showcase run | resume | status | approve | reset | list | docs."""
+"""Command line: showcase run | resume | status | approve | reset | list | docs | stages."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from showcase import __version__
 from showcase.docs import DocsError, WriteDocsStage
 from showcase.job import Job, JobError
 from showcase.orchestrator import approve, reset, run_job
-from showcase.stages import APPROVAL_FILE, STAGE_ORDER, default_stages
+from showcase.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
 
 
 def _print_status(job: Job, final: str | None = None) -> None:
@@ -83,6 +83,18 @@ def _list_jobs(jobs_dir: Path) -> None:
         print(f"  {job.path.name:<40} {state}")
 
 
+def _list_stages() -> None:
+    """Print the pipeline in order and whether each agent is built yet."""
+    for i, stage in enumerate(default_stages(), start=1):
+        if isinstance(stage, PublishStage):
+            kind = "gate (needs approval)"
+        elif isinstance(stage, StubStage):
+            kind = "stub"
+        else:
+            kind = "agent"
+        print(f"  {i:>2}. {stage.name:<15} {kind}")
+
+
 def _default_jobs_dir() -> Path:
     """Where jobs live unless --jobs-dir says otherwise: $SHOWCASE_JOBS_DIR or ./jobs."""
     return Path(os.environ.get("SHOWCASE_JOBS_DIR") or "jobs")
@@ -100,6 +112,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
     ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
+    sub.add_parser("stages", help="show the pipeline's stages in order and which are built")
     for name, help_text in (
         ("resume", "continue a job from its first unfinished stage"),
         ("status", "show each stage's status"),
@@ -131,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
             _print_status(job, final)
         elif args.command == "list":
             _list_jobs(args.jobs_dir)
+        elif args.command == "stages":
+            _list_stages()
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":

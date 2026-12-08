@@ -212,3 +212,14 @@ def test_status_json_is_parseable(tmp_path, capsys, sample_source):
     assert data["stages"]["publish"]["status"] == "waiting_approval"
     assert data["next_stage"] == "publish"
     assert data["approval"]["approved_by"] == "reviewer"
+
+
+def test_stages_command_lists_pipeline_in_order(capsys):
+    from showcase.stages import STAGE_ORDER
+
+    assert main(["stages"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[1] for line in lines] == list(STAGE_ORDER)
+    assert "agent" in lines[0]  # analyze is built
+    assert "stub" in lines[1]  # research_style is not yet
+    assert "gate" in lines[-1]
