@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 
 from showcase.job import Job
-from showcase.orchestrator import approve, run_job
+from showcase.orchestrator import approve, reset, run_job
 from showcase.stages import STAGE_ORDER, StubStage, default_stages
 
 
@@ -117,3 +117,21 @@ def test_approve_recreates_a_missing_publish_folder(tmp_path, make_job):
     approve(job, by="achyut")
     record = json.loads((job.path / "publish" / "approval.json").read_text())
     assert record["approved_by"] == "achyut"
+
+
+def test_reset_withdraws_approval_and_reruns(tmp_path, make_job):
+    job = make_job(tmp_path)
+    run_job(job, default_stages())
+    approve(job)
+    assert run_job(job, default_stages()) == "done"
+    cleared, withdrawn = reset(job, "write_docs")
+    assert cleared[0] == "write_docs" and cleared[-1] == "publish"
+    assert withdrawn
+    assert job.status_of("analyze") == "done"
+    assert run_job(job, default_stages()) == "waiting_approval"
+
+
+def test_reset_without_approval_reports_none_withdrawn(tmp_path, make_job):
+    job = make_job(tmp_path)
+    run_job(job, default_stages())
+    assert reset(job, "analyze")[1] is False

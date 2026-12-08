@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 
 from showcase.job import Job
-from showcase.stages import APPROVAL_FILE, ApprovalRequired, Stage
+from showcase.stages import APPROVAL_FILE, STAGE_ORDER, ApprovalRequired, Stage
 
 
 def run_job(job: Job, stages: list[Stage]) -> str:
@@ -45,3 +45,17 @@ def approve(job: Job, by: str = "achyut") -> None:
     approval = job.path / "publish" / APPROVAL_FILE
     approval.parent.mkdir(exist_ok=True)  # an old or hand-made job may lack publish/
     approval.write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+
+def reset(job: Job, from_stage: str) -> tuple[list[str], bool]:
+    """Re-open ``from_stage`` and everything after it.
+
+    Any approval is withdrawn as well: the output it approved is about to be
+    regenerated, so it has to be reviewed again before it can be published.
+    Returns the stages that were reset and whether an approval was removed.
+    """
+    cleared = job.reset_from(from_stage, STAGE_ORDER)
+    approval = job.path / "publish" / APPROVAL_FILE
+    withdrawn = approval.is_file()
+    approval.unlink(missing_ok=True)
+    return cleared, withdrawn
