@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from showcase.sandbox import SandboxLimits, docker_run_args
 
 
@@ -60,3 +62,16 @@ def test_image_keeps_tool_caches_in_writable_tmp():
     for setting in ("PIP_NO_CACHE_DIR=1", "XDG_CACHE_HOME=/tmp/", "npm_config_cache=/tmp/"):
         assert setting in dockerfile
     assert "PYTHONDONTWRITEBYTECODE=1" in dockerfile
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"cpus": 0}, {"cpus": -1.5}, {"pids": 0}, {"memory": "lots"}, {"memory": "0g"}]
+)
+def test_bad_limits_are_rejected(kwargs):
+    with pytest.raises(ValueError):
+        SandboxLimits(**kwargs)
+
+
+def test_memory_accepts_docker_units():
+    for memory in ("512m", "4g", "2G", "1048576"):
+        assert SandboxLimits(memory=memory).memory == memory

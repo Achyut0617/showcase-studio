@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
+
+_MEMORY = re.compile(r"[1-9][0-9]*[bkmg]?", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -13,6 +16,15 @@ class SandboxLimits:
     pids: int = 256
     network: bool = False
     read_only: bool = True  # root filesystem; /tmp stays writable as a tmpfs
+
+    def __post_init__(self) -> None:
+        # Catch typos here: docker would otherwise fail late, or treat 0 as "no limit".
+        if not self.cpus > 0:
+            raise ValueError(f"cpus must be positive, got {self.cpus!r}")
+        if self.pids < 1:
+            raise ValueError(f"pids must be at least 1, got {self.pids!r}")
+        if not _MEMORY.fullmatch(str(self.memory)):
+            raise ValueError(f"memory must look like 512m or 4g, got {self.memory!r}")
 
 
 def docker_run_args(
