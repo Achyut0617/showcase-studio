@@ -16,6 +16,7 @@ class SandboxLimits:
     pids: int = 256
     network: bool = False
     read_only: bool = True  # root filesystem; /tmp stays writable as a tmpfs
+    tmp_size: str = "512m"  # size of the writable /tmp tmpfs
 
     def __post_init__(self) -> None:
         # Catch typos here: docker would otherwise fail late, or treat 0 as "no limit".
@@ -25,6 +26,8 @@ class SandboxLimits:
             raise ValueError(f"pids must be at least 1, got {self.pids!r}")
         if not _MEMORY.fullmatch(str(self.memory)):
             raise ValueError(f"memory must look like 512m or 4g, got {self.memory!r}")
+        if not _MEMORY.fullmatch(str(self.tmp_size)):
+            raise ValueError(f"tmp_size must look like 512m or 2g, got {self.tmp_size!r}")
 
 
 def docker_run_args(
@@ -44,7 +47,7 @@ def docker_run_args(
     if not limits.network:
         args += ["--network", "none"]
     if limits.read_only:
-        args += ["--read-only", "--tmpfs", "/tmp:rw,size=512m"]
+        args += ["--read-only", "--tmpfs", f"/tmp:rw,size={limits.tmp_size}"]
     args += [
         "--memory", limits.memory,
         "--cpus", str(limits.cpus),

@@ -75,3 +75,17 @@ def test_bad_limits_are_rejected(kwargs):
 def test_memory_accepts_docker_units():
     for memory in ("512m", "4g", "2G", "1048576"):
         assert SandboxLimits(memory=memory).memory == memory
+
+
+def test_tmp_size_is_configurable(tmp_path):
+    args = docker_run_args("img", tmp_path, ["true"], SandboxLimits(tmp_size="2g"))
+    assert ("--tmpfs", "/tmp:rw,size=2g") in pairs(args)
+
+
+def test_default_tmp_size_is_512m(tmp_path):
+    assert ("--tmpfs", "/tmp:rw,size=512m") in pairs(docker_run_args("img", tmp_path, ["true"]))
+
+
+def test_bad_tmp_size_is_rejected():
+    with pytest.raises(ValueError):
+        SandboxLimits(tmp_size="big")
