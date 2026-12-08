@@ -34,6 +34,28 @@ def _print_status(job: Job, final: str | None = None) -> None:
             print(f"next: showcase resume {job.path}  to run the remaining stages")
 
 
+def _status_json(job: Job) -> str:
+    """Machine-readable status for scripts and the nightly tracker."""
+    file = job.path / "publish" / APPROVAL_FILE
+    try:
+        approval = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None
+    except (ValueError, OSError):
+        approval = {"error": f"{APPROVAL_FILE} unreadable"}
+    return json.dumps(
+        {
+            "job": str(job.path),
+            "project": job.project_name,
+            "source": job.source,
+            "created_at": job.created_at,
+            "stages": {n: job.stages.get(n, {"status": "pending"}) for n in STAGE_ORDER},
+            "next_stage": job.next_stage(STAGE_ORDER),
+            "total_seconds": job.total_seconds(),
+            "approval": approval,
+        },
+        indent=2,
+    )
+
+
 def _approval_line(job: Job) -> str:
     file = job.path / "publish" / APPROVAL_FILE
     if not file.is_file():
@@ -89,6 +111,8 @@ def _parser() -> argparse.ArgumentParser:
         sp.add_argument("job_dir", type=Path)
         if name == "resume":
             sp.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
+        if name == "status":
+            sp.add_argument("--json", action="store_true", help="print the status as JSON")
         if name == "approve":
             sp.add_argument("--by", default="achyut", help="who approved (default: achyut)")
         if name == "reset":
@@ -113,7 +137,10 @@ def main(argv: list[str] | None = None) -> int:
                 final = run_job(job, default_stages(), until=args.until)
                 _print_status(job, final)
             elif args.command == "status":
-                _print_status(job)
+                if args.json:
+                    print(_status_json(job))
+                else:
+                    _print_status(job)
             elif args.command == "approve":
                 approve(job, by=args.by)
                 print(f"approved by {args.by}: {job.path}")

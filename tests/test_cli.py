@@ -196,3 +196,19 @@ def test_run_until_stops_early_and_resume_continues(tmp_path, capsys, sample_sou
     assert "status: stopped" in capsys.readouterr().out
     assert main(["resume", job_dir]) == 0
     assert "waiting_approval" in capsys.readouterr().out
+
+
+def test_status_json_is_parseable(tmp_path, capsys, sample_source):
+    import json
+
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
+    job_dir = str(next((tmp_path / "jobs").iterdir()))
+    main(["approve", job_dir, "--by", "reviewer"])
+    capsys.readouterr()
+    assert main(["status", job_dir, "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["project"] == "nearbyconnect"
+    assert data["stages"]["analyze"]["status"] == "done"
+    assert data["stages"]["publish"]["status"] == "waiting_approval"
+    assert data["next_stage"] == "publish"
+    assert data["approval"]["approved_by"] == "reviewer"
