@@ -52,7 +52,7 @@ def _list_jobs(jobs_dir: Path) -> None:
         except JobError:
             print(f"  {file.parent.name:<40} (unreadable job.json)")
             continue
-        current = next((n for n in STAGE_ORDER if job.status_of(n) != "done"), None)
+        current = job.next_stage(STAGE_ORDER)
         state = f"{current}: {job.status_of(current)}" if current else "done"
         print(f"  {job.path.name:<40} {state}")
 

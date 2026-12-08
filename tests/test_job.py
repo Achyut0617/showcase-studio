@@ -89,3 +89,15 @@ def test_load_accepts_the_job_json_path(tmp_path):
     loaded = Job.load(job.path / "job.json")
     assert loaded.path == job.path
     assert loaded.project_name == "nearbyconnect"
+
+
+def test_next_stage_is_first_not_done(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    order = ("a", "b", "c")
+    assert job.next_stage(order) == "a"
+    job.set_stage("a", "done")
+    job.set_stage("b", "failed", error="x")
+    assert job.next_stage(order) == "b"
+    job.set_stage("b", "done")
+    job.set_stage("c", "done")
+    assert job.next_stage(order) is None

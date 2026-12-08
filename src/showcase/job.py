@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -104,3 +105,7 @@ class Job:
 
     def status_of(self, name: str) -> str:
         return self.stages.get(name, {}).get("status", "pending")
+
+    def next_stage(self, order: Iterable[str]) -> str | None:
+        """The first stage in ``order`` that is not done, or None when all are."""
+        return next((n for n in order if self.status_of(n) != "done"), None)
