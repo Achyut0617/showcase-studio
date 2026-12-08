@@ -101,3 +101,12 @@ def test_next_stage_is_first_not_done(tmp_path):
     job.set_stage("b", "done")
     job.set_stage("c", "done")
     assert job.next_stage(order) is None
+
+
+def test_total_seconds_sums_recorded_durations(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    assert job.total_seconds() == 0
+    job.set_stage("a", "done", seconds=1.25)
+    job.set_stage("b", "failed", error="x", seconds=0.5)
+    job.set_stage("c", "running")
+    assert job.total_seconds() == 1.75

@@ -106,6 +106,10 @@ class Job:
     def status_of(self, name: str) -> str:
         return self.stages.get(name, {}).get("status", "pending")
 
+    def total_seconds(self) -> float:
+        """Time spent across every stage that recorded a duration."""
+        return round(sum(float(e.get("seconds", 0)) for e in self.stages.values()), 2)
+
     def next_stage(self, order: Iterable[str]) -> str | None:
         """The first stage in ``order`` that is not done, or None when all are."""
         return next((n for n in order if self.status_of(n) != "done"), None)
