@@ -110,3 +110,19 @@ def test_total_seconds_sums_recorded_durations(tmp_path):
     job.set_stage("b", "failed", error="x", seconds=0.5)
     job.set_stage("c", "running")
     assert job.total_seconds() == 1.75
+
+
+def test_reset_from_clears_that_stage_and_later(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    order = ("a", "b", "c")
+    for n in order:
+        job.set_stage(n, "done", seconds=1)
+    assert job.reset_from("b", order) == ["b", "c"]
+    assert [job.status_of(n) for n in order] == ["done", "pending", "pending"]
+    assert Job.load(job.path).status_of("c") == "pending"  # saved to disk
+
+
+def test_reset_from_unknown_stage_raises(tmp_path):
+    job = Job.create(URL, tmp_path, now=NOW)
+    with pytest.raises(ValueError, match="unknown stage"):
+        job.reset_from("nope", ("a", "b"))

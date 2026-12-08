@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -105,6 +105,21 @@ class Job:
 
     def status_of(self, name: str) -> str:
         return self.stages.get(name, {}).get("status", "pending")
+
+    def reset_from(self, name: str, order: Sequence[str]) -> list[str]:
+        """Forget ``name`` and every stage after it in ``order`` so they run again.
+
+        Returns the stages that were reset (those that had any record). Their
+        output files stay in place; the stages overwrite them when they re-run.
+        """
+        if name not in order:
+            raise ValueError(f"unknown stage {name!r}; expected one of {', '.join(order)}")
+        later = order[list(order).index(name):]
+        cleared = [n for n in later if n in self.stages]
+        for n in cleared:
+            del self.stages[n]
+        self.save()
+        return cleared
 
     def total_seconds(self) -> float:
         """Time spent across every stage that recorded a duration."""
