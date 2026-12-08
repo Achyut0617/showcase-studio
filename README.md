@@ -42,15 +42,30 @@ showcase status jobs/nearbyconnect-<timestamp>
 showcase approve jobs/nearbyconnect-<timestamp>             # --by <name> to record the reviewer
 showcase resume jobs/nearbyconnect-<timestamp>              # finishes publish
 showcase docs jobs/nearbyconnect-<timestamp>                # re-write the docs pages only
-showcase list                                               # every job and where it stopped
+showcase list                                               # every job, where it stopped, time, approval
+showcase stages                                             # pipeline order; which agents are built
 showcase --version
 ```
 
+Run only part of the pipeline, or re-run part of a job:
+
+```bash
+showcase run <repo> --until write_docs                      # stop once the docs are written
+showcase resume jobs/<job> --until record                   # carry on, stop again after record
+showcase reset jobs/<job> --from write_docs                 # re-open write_docs and every later stage
+showcase status jobs/<job> --json                           # stages, next stage, time, approval as JSON
+```
+
+`reset` also withdraws any approval: the output is about to change, so it has to be
+reviewed and approved again before `publish` will run.
+
 Jobs go to `./jobs` unless `--jobs-dir` or the `SHOWCASE_JOBS_DIR` environment variable
-says otherwise. `status` prints the job's source, each stage's state and how long each finished stage took.
+says otherwise. `status` prints the job's source, each stage's state, how long each finished stage took,
+the total time, the next stage to run and who approved the job.
 
 Build the sandbox image (untrusted projects only ever run inside it, with no network,
-no capabilities and a read-only root filesystem):
+no capabilities and a read-only root filesystem; only the environment variables the run
+stage names explicitly are passed in, and `/tmp` is a size-limited tmpfs, 512m by default):
 
 ```bash
 docker build -t showcase-sandbox:base sandbox/
