@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
-from showcase.analyzer import AnalyzeStage
+from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.core.job import Job
 from showcase.docs import WriteDocsStage
 

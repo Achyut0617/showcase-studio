@@ -13,8 +13,8 @@ import tomllib
 from collections import Counter
 from pathlib import Path
 
-from showcase.jsparse import JS_EXTENSIONS, parse_js, resolve_js_import
-from showcase.pyparse import parse_python, resolve_import
+from showcase.agents.analyzer.jsparse import JS_EXTENSIONS, parse_js, resolve_js_import
+from showcase.agents.analyzer.pyparse import parse_python, resolve_import
 
 PARSERS = {"Python": "python", "JavaScript": "js", "TypeScript": "js", "Vue": "js",
            "Svelte": "js"}

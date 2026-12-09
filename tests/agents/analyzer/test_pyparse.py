@@ -1,4 +1,4 @@
-from showcase.pyparse import parse_python
+from showcase.agents.analyzer.pyparse import parse_python
 
 SAMPLE = '''"""Chat server.
 
@@ -80,14 +80,14 @@ def test_main_guard_detected():
 
 
 def test_resolve_absolute_import():
-    from showcase.pyparse import resolve_import
+    from showcase.agents.analyzer.pyparse import resolve_import
 
     imp = {"module": "app.db", "names": ["connect"], "level": 0}
     assert resolve_import(imp, "app.main", False) == ["app.db.connect", "app.db"]
 
 
 def test_resolve_relative_imports():
-    from showcase.pyparse import resolve_import
+    from showcase.agents.analyzer.pyparse import resolve_import
 
     sib = {"module": "models", "names": ["User"], "level": 1}
     assert resolve_import(sib, "app.api.views", False) == ["app.api.models.User", "app.api.models"]
@@ -97,7 +97,7 @@ def test_resolve_relative_imports():
 
 
 def test_relative_import_beyond_top_resolves_to_nothing():
-    from showcase.pyparse import resolve_import
+    from showcase.agents.analyzer.pyparse import resolve_import
 
     assert resolve_import({"module": "x", "names": [], "level": 5}, "a.b", False) == []
 

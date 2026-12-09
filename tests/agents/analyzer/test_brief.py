@@ -2,9 +2,14 @@ import json
 
 import pytest
 
-from showcase.brief import BriefError, build_brief_prompt, parse_brief_reply, render_brief_md
-from showcase.codemap import build_code_map
-from showcase.ingest import scan_tree
+from showcase.agents.analyzer.brief import (
+    BriefError,
+    build_brief_prompt,
+    parse_brief_reply,
+    render_brief_md,
+)
+from showcase.agents.analyzer.codemap import build_code_map
+from showcase.agents.analyzer.ingest import scan_tree
 
 
 def make_repo(root, extra=None):

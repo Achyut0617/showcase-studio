@@ -1,4 +1,4 @@
-from showcase.jsparse import parse_js, resolve_js_import
+from showcase.agents.analyzer.jsparse import parse_js, resolve_js_import
 
 SAMPLE = """import express from "express";
 import { connect, close as shut } from './db';

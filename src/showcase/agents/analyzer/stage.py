@@ -10,11 +10,11 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from showcase.brief import generate_brief
-from showcase.codemap import build_code_map
+from showcase.agents.analyzer.brief import generate_brief
+from showcase.agents.analyzer.codemap import build_code_map
+from showcase.agents.analyzer.ingest import fetch_source, scan_tree
 from showcase.core.job import Job
 from showcase.core.llm import LLMClient, UsageLog
-from showcase.ingest import fetch_source, scan_tree
 
 INGEST_FILE = "ingest.json"
 CODE_MAP_FILE = "code_map.json"

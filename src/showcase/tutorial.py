@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from collections import deque
 
-from showcase.codemap import python_source_roots
+from showcase.agents.analyzer.codemap import python_source_roots
+from showcase.agents.analyzer.ingest import is_remote
 from showcase.docs import TODO, Analysis, _first_line, env_var_names, setup_steps
-from showcase.ingest import is_remote
 
 _TEST_HINTS = ("test", "tests", "spec", "__tests__", "conftest")
 

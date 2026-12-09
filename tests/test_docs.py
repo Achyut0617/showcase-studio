@@ -237,7 +237,7 @@ def test_footer_names_commit_and_brief_state(tmp_path):
 def test_write_docs_stage_writes_pages_index_and_log(tmp_path, sample_source):
     from datetime import datetime
 
-    from showcase.analyzer import AnalyzeStage
+    from showcase.agents.analyzer.stage import AnalyzeStage
     from showcase.core.job import Job
     from showcase.docs import WriteDocsStage
 

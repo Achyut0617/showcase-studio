@@ -1,5 +1,5 @@
-from showcase.codemap import build_code_map, python_module_name
-from showcase.ingest import scan_tree
+from showcase.agents.analyzer.codemap import build_code_map, python_module_name
+from showcase.agents.analyzer.ingest import scan_tree
 
 
 def write(root, files):
@@ -117,8 +117,8 @@ def test_broken_manifests_do_not_crash(tmp_path):
 
 
 def test_backend_in_subfolder_resolves_its_own_top_level_imports(tmp_path):
-    from showcase.codemap import build_code_map, python_source_roots
-    from showcase.ingest import scan_tree
+    from showcase.agents.analyzer.codemap import build_code_map, python_source_roots
+    from showcase.agents.analyzer.ingest import scan_tree
 
     files = {
         "src/backend/requirements.txt": "fastapi\n",
@@ -143,8 +143,8 @@ def test_backend_in_subfolder_resolves_its_own_top_level_imports(tmp_path):
 
 
 def test_from_package_import_several_submodules_links_each(tmp_path):
-    from showcase.codemap import build_code_map
-    from showcase.ingest import scan_tree
+    from showcase.agents.analyzer.codemap import build_code_map
+    from showcase.agents.analyzer.ingest import scan_tree
 
     files = {
         "app/main.py": "from routers import area, people\n\n"

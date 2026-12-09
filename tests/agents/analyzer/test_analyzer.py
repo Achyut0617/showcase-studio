@@ -1,7 +1,7 @@
 import json
 from datetime import datetime
 
-from showcase.analyzer import INGEST_FILE, AnalyzeStage
+from showcase.agents.analyzer.stage import INGEST_FILE, AnalyzeStage
 from showcase.core.job import Job
 
 
@@ -50,7 +50,7 @@ def test_analyze_passes_job_source_to_fetcher(tmp_path, sample_source):
 
 
 def test_analyze_writes_code_map(tmp_path, sample_source):
-    from showcase.analyzer import CODE_MAP_FILE
+    from showcase.agents.analyzer.stage import CODE_MAP_FILE
 
     job = make_job(sample_source, tmp_path)
     AnalyzeStage().run(job)
@@ -92,7 +92,7 @@ def test_analyze_writes_brief_with_llm_and_retries_once(tmp_path, sample_source)
 def test_analyze_fails_after_second_bad_reply(tmp_path, sample_source):
     import pytest
 
-    from showcase.brief import BriefError
+    from showcase.agents.analyzer.brief import BriefError
     from showcase.core.llm import FakeLLM
 
     job = make_job(sample_source, tmp_path)

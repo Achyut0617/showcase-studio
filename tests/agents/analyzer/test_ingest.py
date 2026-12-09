@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from showcase.ingest import (
+from showcase.agents.analyzer.ingest import (
     IngestError,
     detect_language,
     fetch_source,

@@ -98,7 +98,7 @@ def test_list_empty_dir(tmp_path, capsys):
 
 
 def test_docs_command_rewrites_pages(tmp_path, sample_source, capsys):
-    from showcase.analyzer import AnalyzeStage
+    from showcase.agents.analyzer.stage import AnalyzeStage
     from showcase.cli import main
     from showcase.core.job import Job
 
