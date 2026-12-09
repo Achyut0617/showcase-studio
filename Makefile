@@ -1,0 +1,34 @@
+# Short names for the commands you run most. `make help` lists them.
+.PHONY: help install test lint fix docker sandbox voice-new voice-check clean
+
+help:            ## show this list
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
+
+install:         ## install the app and dev tools into the current Python
+	pip install -e ".[dev,fast]"
+
+test:            ## run all tests
+	pytest -q
+
+lint:            ## check code style
+	ruff check .
+
+fix:             ## fix what ruff can fix by itself
+	ruff check . --fix
+
+docker:          ## build the app image and the sandbox image
+	docker compose build
+	docker build -t showcase-sandbox:base sandbox/
+
+sandbox:         ## build only the sandbox image
+	docker build -t showcase-sandbox:base sandbox/
+
+voice-new:       ## start a voice session: make voice-new NAME="Your Name" PROJECT=Revivo
+	showcase voice new --name "$(NAME)" $(if $(PROJECT),--project "$(PROJECT)")
+
+voice-check:     ## check every take: make voice-check DIR=voice-samples/<session>/takes
+	showcase voice check "$(DIR)"
+
+clean:           ## delete caches and build output (never jobs or voice samples)
+	rm -rf .pytest_cache .ruff_cache build dist src/*.egg-info
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
