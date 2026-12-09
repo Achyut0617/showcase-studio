@@ -6,8 +6,8 @@ from datetime import datetime
 from typing import Protocol
 
 from showcase.agents.analyzer.stage import AnalyzeStage
+from showcase.agents.docs.writer import WriteDocsStage
 from showcase.core.job import Job
-from showcase.docs import WriteDocsStage
 
 STAGE_ORDER: tuple[str, ...] = (
     "analyze",

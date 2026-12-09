@@ -9,10 +9,10 @@ import sys
 from pathlib import Path
 
 from showcase import __version__
+from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
-from showcase.docs import DocsError, WriteDocsStage
 
 
 def _print_status(job: Job, final: str | None = None) -> None:

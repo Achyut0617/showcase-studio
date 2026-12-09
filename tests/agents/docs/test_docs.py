@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from showcase.docs import DocsError, load_analysis
+from showcase.agents.docs.writer import DocsError, load_analysis
 
 
 def write_analysis(job, ingest=None, code_map=None, brief=None):
@@ -46,7 +46,7 @@ def test_corrupt_code_map_names_the_file(tmp_path):
 
 
 def test_render_tree_folders_first_and_nested():
-    from showcase.docs import render_tree
+    from showcase.agents.docs.writer import render_tree
 
     out = render_tree(["README.md", "app/main.py", "app/db/models.py"])
     assert out.splitlines() == [
@@ -59,7 +59,7 @@ def test_render_tree_folders_first_and_nested():
 
 
 def test_render_tree_cuts_depth_and_size():
-    from showcase.docs import render_tree
+    from showcase.agents.docs.writer import render_tree
 
     deep = render_tree(["a/b/c/d/e.py"], max_depth=2)
     assert "e.py" not in deep and "b/" in deep
@@ -68,7 +68,7 @@ def test_render_tree_cuts_depth_and_size():
 
 
 def test_dependency_diagram_draws_edges_with_safe_ids():
-    from showcase.docs import dependency_diagram
+    from showcase.agents.docs.writer import dependency_diagram
 
     cm = {"dependencies": [{"from": "app/main.py", "to": "app/db.py"}]}
     out = dependency_diagram(cm)
@@ -78,7 +78,7 @@ def test_dependency_diagram_draws_edges_with_safe_ids():
 
 
 def test_dependency_diagram_none_without_imports_and_caps_nodes():
-    from showcase.docs import dependency_diagram
+    from showcase.agents.docs.writer import dependency_diagram
 
     assert dependency_diagram({"dependencies": []}) is None
     deps = [{"from": "hub.py", "to": f"m{i}.py"} for i in range(30)]
@@ -98,7 +98,7 @@ def _analysis_with(tmp_path, files: dict[str, str]):
 
 
 def test_setup_steps_from_package_json_and_requirements(tmp_path):
-    from showcase.docs import setup_steps
+    from showcase.agents.docs.writer import setup_steps
 
     a = _analysis_with(tmp_path, {
         "requirements.txt": "flask\n",
@@ -114,7 +114,7 @@ def test_setup_steps_from_package_json_and_requirements(tmp_path):
 
 
 def test_setup_steps_pyproject_scripts_and_bad_files(tmp_path):
-    from showcase.docs import setup_steps
+    from showcase.agents.docs.writer import setup_steps
 
     a = _analysis_with(tmp_path, {
         "pyproject.toml": '[project]\nname="x"\n[project.scripts]\ntool = "x.cli:main"\n',
@@ -125,7 +125,7 @@ def test_setup_steps_pyproject_scripts_and_bad_files(tmp_path):
 
 
 def test_env_var_names_reads_names_not_values(tmp_path):
-    from showcase.docs import env_var_names
+    from showcase.agents.docs.writer import env_var_names
 
     repo = tmp_path / "input" / "repo"
     repo.mkdir(parents=True)
@@ -141,7 +141,7 @@ def test_env_var_names_reads_names_not_values(tmp_path):
 
 
 def test_render_setup_sections_and_todos(tmp_path):
-    from showcase.docs import render_setup
+    from showcase.agents.docs.writer import render_setup
 
     a = _analysis_with(tmp_path, {"package.json": json.dumps({"scripts": {"start": "node ."}})})
     a.ingest["languages"] = {"JavaScript": {"kind": "code", "files": 1, "lines": 3},
@@ -155,14 +155,14 @@ def test_render_setup_sections_and_todos(tmp_path):
 
 
 def test_render_setup_without_manifests_leaves_todos(tmp_path):
-    from showcase.docs import render_setup
+    from showcase.agents.docs.writer import render_setup
 
     md = render_setup(_analysis_with(tmp_path, {}))
     assert md.count("TODO (author)") == 3
 
 
 def test_render_architecture_from_code_map(tmp_path):
-    from showcase.docs import render_architecture
+    from showcase.agents.docs.writer import render_architecture
 
     write_analysis(tmp_path, ingest={
         "source": "x/NearbyConnect", "repo_dir": "input/repo", "primary_language": "Python",
@@ -188,7 +188,7 @@ def test_render_architecture_from_code_map(tmp_path):
 
 
 def test_render_architecture_uses_brief_components(tmp_path):
-    from showcase.docs import render_architecture
+    from showcase.agents.docs.writer import render_architecture
 
     write_analysis(tmp_path, brief={"architecture": [
         {"component": "API", "files": ["app/main.py"], "role": "serves requests"}]})
@@ -198,7 +198,7 @@ def test_render_architecture_uses_brief_components(tmp_path):
 
 
 def test_render_readme_without_brief_uses_facts(tmp_path):
-    from showcase.docs import render_readme
+    from showcase.agents.docs.writer import render_readme
 
     a = _analysis_with(tmp_path, {"requirements.txt": "flask\n"})
     a.ingest["languages"] = {"Python": {"kind": "code", "lines": 120}}
@@ -211,7 +211,7 @@ def test_render_readme_without_brief_uses_facts(tmp_path):
 
 
 def test_render_readme_with_brief(tmp_path):
-    from showcase.docs import render_readme
+    from showcase.agents.docs.writer import render_readme
 
     write_analysis(tmp_path, brief={"name": "NearbyConnect", "one_liner": "Finds people nearby.",
                                     "problem": "Hard to meet.", "how_it_works": ["a", "b"],
@@ -222,7 +222,7 @@ def test_render_readme_with_brief(tmp_path):
 
 
 def test_footer_names_commit_and_brief_state(tmp_path):
-    from showcase.docs import provenance_footer, render_all
+    from showcase.agents.docs.writer import provenance_footer, render_all
 
     write_analysis(tmp_path, ingest={"source": "https://github.com/a/b", "repo_dir": "input/repo",
                                      "fetched": {"kind": "git", "commit": "0123456789abcdef"}})
@@ -238,8 +238,8 @@ def test_write_docs_stage_writes_pages_index_and_log(tmp_path, sample_source):
     from datetime import datetime
 
     from showcase.agents.analyzer.stage import AnalyzeStage
+    from showcase.agents.docs.writer import WriteDocsStage
     from showcase.core.job import Job
-    from showcase.docs import WriteDocsStage
 
     job = Job.create(sample_source, tmp_path / "jobs", now=datetime(2026, 11, 30, 9, 0, 0))
     AnalyzeStage().run(job)
@@ -254,8 +254,8 @@ def test_write_docs_stage_writes_pages_index_and_log(tmp_path, sample_source):
 
 
 def test_write_docs_stage_fails_clearly_without_analysis(tmp_path, sample_source):
+    from showcase.agents.docs.writer import WriteDocsStage
     from showcase.core.job import Job
-    from showcase.docs import WriteDocsStage
 
     job = Job.create(sample_source, tmp_path / "jobs")
     with pytest.raises(DocsError, match="run the analyze stage first"):
@@ -263,7 +263,7 @@ def test_write_docs_stage_fails_clearly_without_analysis(tmp_path, sample_source
 
 
 def test_nested_dockerfile_is_not_a_setup_step(tmp_path):
-    from showcase.docs import setup_steps
+    from showcase.agents.docs.writer import setup_steps
 
     a = _analysis_with(tmp_path, {"Dockerfile": "FROM x\n", "sandbox/Dockerfile": "FROM y\n"})
     cmds = [s.command for s in setup_steps(a)]

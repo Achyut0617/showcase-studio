@@ -77,10 +77,10 @@ def test_finished_stages_record_duration(tmp_path, make_job):
 
 
 def test_default_pipeline_writes_docs(tmp_path, sample_source):
+    from showcase.agents.docs.writer import WriteDocsStage
     from showcase.core.job import Job
     from showcase.core.orchestrator import run_job
     from showcase.core.stages import default_stages
-    from showcase.docs import WriteDocsStage
 
     stages = default_stages()
     assert any(isinstance(s, WriteDocsStage) for s in stages)

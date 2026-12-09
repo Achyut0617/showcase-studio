@@ -370,7 +370,7 @@ def provenance_footer(analysis: Analysis) -> str:
 
 def render_all(analysis: Analysis) -> dict[str, str]:
     """Every page the docs agent writes, keyed by file name, each with its footer."""
-    from showcase.tutorial import render_tutorial  # tutorial builds on this module
+    from showcase.agents.docs.tutorial import render_tutorial  # tutorial builds on this module
 
     footer = provenance_footer(analysis)
     pages = {

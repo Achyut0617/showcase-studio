@@ -1,4 +1,4 @@
-from showcase.tutorial import is_test_path, reading_order
+from showcase.agents.docs.tutorial import is_test_path, reading_order
 
 
 def cm(entries, deps, hubs=()):
@@ -35,8 +35,8 @@ def test_reading_order_falls_back_to_hubs_and_respects_limit():
 def test_render_tutorial_walks_setup_then_code(tmp_path):
     import json
 
-    from showcase.docs import load_analysis
-    from showcase.tutorial import render_tutorial
+    from showcase.agents.docs.tutorial import render_tutorial
+    from showcase.agents.docs.writer import load_analysis
 
     repo = tmp_path / "input" / "repo"
     repo.mkdir(parents=True)
@@ -73,8 +73,8 @@ def test_render_tutorial_walks_setup_then_code(tmp_path):
 def test_python_tests_run_from_their_app_folder(tmp_path):
     import json
 
-    from showcase.docs import load_analysis
-    from showcase.tutorial import render_tutorial
+    from showcase.agents.docs.tutorial import render_tutorial
+    from showcase.agents.docs.writer import load_analysis
 
     mods = {p: {"depends_on": [], "symbols": []}
             for p in ("src/backend/main.py", "src/backend/tests/test_api.py")}
