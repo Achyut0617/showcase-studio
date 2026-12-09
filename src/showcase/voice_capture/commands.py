@@ -18,7 +18,13 @@ from showcase.voice_capture.quality import (
     to_wav,
 )
 from showcase.voice_capture.script import CONSENT
-from showcase.voice_capture.session import new_session, save_quality, session_of
+from showcase.voice_capture.session import (
+    ConsentError,
+    confirm_consent,
+    new_session,
+    save_quality,
+    session_of,
+)
 
 
 def _default_root() -> Path:
@@ -47,6 +53,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
                        help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
     check.add_argument("--json", action="store_true", help="print the results as JSON")
 
+    consent = vsub.add_parser("consent", help="confirm the take where line 1 (consent) is read")
+    consent.add_argument("take", type=Path, help="the recording that holds the consent line")
+
     clean = vsub.add_parser("clean", help="remove background noise (needs DeepFilterNet)")
     clean.add_argument("target", type=Path, help="a .wav file or a folder of them")
     clean.add_argument("--out", type=Path, help="output folder (default: <session>/clean)")
@@ -61,12 +70,20 @@ def run(args: argparse.Namespace) -> int:
             print(f"  1. read {folder / 'script.md'} - line 1 (your consent) comes first")
             print(f"  2. save each take as WAV in {folder / 'takes'}")
             print(f"  3. run: showcase voice check {folder / 'takes'}")
+            print(f"  4. confirm consent: showcase voice consent {folder / 'takes'}/<first take>")
             return 0
         if args.voice_command == "check":
             return _check(args.target, as_json=args.json)
+        if args.voice_command == "consent":
+            folder = session_of(args.take.resolve())
+            if folder is None:
+                raise ConsentError(f"{args.take} is not inside a voice session folder")
+            record = confirm_consent(folder, args.take)
+            print(f"consent recorded for {record['speaker']} in {record['take']}")
+            return 0
         if args.voice_command == "clean":
             return _clean(args.target, args.out)
-    except (AudioError, CleanError, FileExistsError, ValueError) as exc:
+    except (AudioError, CleanError, ConsentError, FileExistsError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 2

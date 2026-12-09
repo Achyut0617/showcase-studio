@@ -3,20 +3,23 @@
     voice-samples/<speaker>-<YYYYMMDD>-part<N>/
       script.md      the page to read from (line 1 = consent)
       script.json    the same lines, for the tools
-      consent.json   who, when, the exact consent sentence
-      takes/         put the recorded WAV files here
+      consent.json   who, when, the exact consent sentence; once confirmed, which take
+                     holds it and that file's SHA-256 so it can't be swapped later
+      takes/         put the recorded takes here (WAV or phone formats)
       clean/         cleaned copies written by `showcase voice clean`
       quality.json   the latest `showcase voice check` results
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import unicodedata
 from datetime import date as date_type
+from datetime import datetime
 from pathlib import Path
 
-from showcase.voice_capture.quality import QualityReport
+from showcase.voice_capture.quality import REDO, QualityReport, check_file
 from showcase.voice_capture.script import build_script, estimate_minutes, render_markdown
 
 
@@ -83,3 +86,45 @@ def session_of(path: Path) -> Path | None:
         if (parent / "consent.json").is_file():
             return parent
     return None
+
+
+class ConsentError(Exception):
+    pass
+
+
+def read_consent(folder: Path) -> dict:
+    return json.loads((folder / "consent.json").read_text(encoding="utf-8"))
+
+
+def consent_recorded(folder: Path) -> bool:
+    """True once the consent take is confirmed and still the same file."""
+    try:
+        record = read_consent(folder)
+        take = folder / record["take"]
+        digest = hashlib.sha256(take.read_bytes()).hexdigest()
+    except (OSError, KeyError, ValueError):
+        return False
+    return record.get("status") == "recorded" and digest == record.get("sha256")
+
+
+def confirm_consent(folder: Path, take: Path) -> dict:
+    """Mark consent as recorded in ``take``, which must be in the session and usable."""
+    folder, take = Path(folder).resolve(), Path(take).resolve()
+    if not (folder / "consent.json").is_file():
+        raise ConsentError(f"{folder} is not a voice session (no consent.json)")
+    if folder not in take.parents or not take.is_file():
+        raise ConsentError(f"{take} must be a recording inside {folder}")
+    report = check_file(take)
+    if report.verdict == REDO:
+        raise ConsentError(f"{take.name} needs a re-take ({'; '.join(report.problems)}): "
+                           "record line 1 again so the consent is clear")
+    record = read_consent(folder)
+    record.update({
+        "status": "recorded",
+        "take": take.relative_to(folder).as_posix(),
+        "sha256": hashlib.sha256(take.read_bytes()).hexdigest(),
+        "confirmed_at": datetime.now().isoformat(timespec="seconds"),
+    })
+    (folder / "consent.json").write_text(json.dumps(record, indent=2, ensure_ascii=False),
+                                         encoding="utf-8")
+    return record
