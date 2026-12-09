@@ -26,6 +26,7 @@ from showcase.voice_capture.session import (
     save_quality,
     session_of,
 )
+from showcase.voice_capture.split import clip_seconds, split_take
 
 
 def _default_root() -> Path:
@@ -54,6 +55,12 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
                        help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
     check.add_argument("--json", action="store_true", help="print the results as JSON")
 
+    split = vsub.add_parser("split", help="cut long takes into 3-15 s clips at natural pauses")
+    split.add_argument("target", type=Path, help="a recording or a folder of them")
+    split.add_argument("--min", type=float, default=3.0, help="shortest clip in seconds (3)")
+    split.add_argument("--max", type=float, default=15.0, help="longest clip in seconds (15)")
+    split.add_argument("--out", type=Path, help="output folder (default: <session>/clips)")
+
     status = vsub.add_parser("status", help="usable minutes per speaker against the 30-minute goal")
     status.add_argument("--dir", type=Path, default=_default_root(),
                         help="sessions folder (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
@@ -80,6 +87,8 @@ def run(args: argparse.Namespace) -> int:
             return 0
         if args.voice_command == "check":
             return _check(args.target, as_json=args.json)
+        if args.voice_command == "split":
+            return _split(args.target, args.out, args.min, args.max)
         if args.voice_command == "status":
             speakers = progress(args.dir)
             if args.json:
@@ -149,3 +158,21 @@ def _clean(target: Path, out: Path | None) -> int:
         print(f"{worse} take(s) still need a re-take: cleaning can't fix voices over "
               "voices, strong echo or clipping.")
     return 1 if worse else 0
+
+
+def _split(target: Path, out: Path | None, min_s: float, max_s: float) -> int:
+    files = audio_files(target)
+    if not files:
+        print(f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
+        return 1
+    folder = session_of(target.resolve())
+    out = out or ((folder / "clips") if folder else target.resolve().parent / "clips")
+    total = 0
+    for f in files:
+        clips = split_take(f, out, min_s, max_s)
+        lengths = [clip_seconds(c) for c in clips]
+        total += len(clips)
+        shortest = f"{min(lengths):.1f}-{max(lengths):.1f} s" if lengths else "no speech found"
+        print(f"{f.name}: {len(clips)} clips ({shortest})")
+    print(f"{total} clips in {out}")
+    return 0 if total else 1

@@ -275,13 +275,18 @@ def to_wav(source: Path, out_dir: Path) -> Path:
     return target
 
 
-def check_file(path: str | Path) -> QualityReport:
+def load(path: str | Path) -> tuple:
+    """(mono samples, sample rate, channels) of a WAV or phone recording."""
     path = Path(path)
     if path.suffix.lower() in PHONE_FORMATS:
         with tempfile.TemporaryDirectory() as tmp:
-            samples, rate, channels = read_wav(to_wav(path, Path(tmp)))
-    else:
-        samples, rate, channels = read_wav(path)
+            return read_wav(to_wav(path, Path(tmp)))
+    return read_wav(path)
+
+
+def check_file(path: str | Path) -> QualityReport:
+    path = Path(path)
+    samples, rate, channels = load(path)
     levels = analyse(samples, rate)
     report = QualityReport(
         file=str(path), seconds=round(len(samples) / rate, 2) if rate else 0.0,

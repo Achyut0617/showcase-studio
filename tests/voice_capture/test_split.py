@@ -1,0 +1,53 @@
+import wave
+
+import pytest
+
+from showcase.cli import main
+from showcase.voice_capture.split import clip_seconds, split_take
+from tests.voice_capture.conftest import write_wav
+
+
+def test_take_is_cut_at_pauses_into_3_to_15_second_clips(tmp_path):
+    take = write_wav(tmp_path / "long.wav", seconds=40, speech_share=0.6)
+    clips = split_take(take, tmp_path / "clips")
+    lengths = [clip_seconds(c) for c in clips]
+    assert len(clips) >= 3
+    assert all(2.9 <= s <= 15.01 for s in lengths), lengths
+    assert sum(lengths) > 35  # almost nothing lost
+    assert clips[0].name == "long-001.wav"
+    with wave.open(str(clips[0])) as w:
+        assert w.getnchannels() == 1 and w.getsampwidth() == 2 and w.getframerate() == 48000
+
+
+def test_speech_without_pauses_is_cut_at_the_maximum(tmp_path):
+    take = write_wav(tmp_path / "rush.wav", seconds=32, speech_share=1.0, rate=16000)
+    lengths = [clip_seconds(c) for c in split_take(take, tmp_path / "c", max_s=10)]
+    assert max(lengths) <= 10.01 and len(lengths) >= 3
+
+
+def test_bad_limits_are_refused(tmp_path):
+    take = write_wav(tmp_path / "t.wav")
+    with pytest.raises(ValueError):
+        split_take(take, tmp_path, min_s=10, max_s=5)
+
+
+def test_split_without_numpy_matches(tmp_path, monkeypatch):
+    import sys
+
+    take = write_wav(tmp_path / "t.wav", seconds=12, speech_share=0.6, rate=16000)
+    fast = [clip_seconds(c) for c in split_take(take, tmp_path / "a")]
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    plain = [clip_seconds(c) for c in split_take(take, tmp_path / "b")]
+    assert fast == plain
+
+
+def test_cli_split_writes_into_the_session(tmp_path, capsys):
+    from datetime import date
+
+    from showcase.voice_capture.session import new_session
+
+    folder = new_session(tmp_path, "A", minutes=1, today=date(2026, 12, 9))
+    write_wav(folder / "takes" / "t1.wav", seconds=20, speech_share=0.6)
+    assert main(["voice", "split", str(folder / "takes")]) == 0
+    assert "clips in" in capsys.readouterr().out
+    assert len(list((folder / "clips").glob("t1-*.wav"))) >= 2
