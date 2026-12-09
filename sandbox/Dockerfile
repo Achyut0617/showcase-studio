@@ -1,5 +1,5 @@
 # Base sandbox image: untrusted projects are built and run only inside this.
-# Run it through showcase.sandbox.docker_run_args, which adds network, CPU,
+# Run it through showcase.agents.runner.sandbox.docker_run_args, which adds network, CPU,
 # memory and privilege limits.
 FROM python:3.12-slim
 

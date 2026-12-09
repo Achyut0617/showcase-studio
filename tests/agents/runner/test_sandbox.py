@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from showcase.sandbox import SandboxLimits, docker_run_args
+from showcase.agents.runner.sandbox import SandboxLimits, docker_run_args
 
 
 def pairs(args):
@@ -58,7 +58,7 @@ def test_read_only_can_be_disabled(tmp_path):
 def test_image_keeps_tool_caches_in_writable_tmp():
     from pathlib import Path
 
-    dockerfile = (Path(__file__).parents[1] / "sandbox" / "Dockerfile").read_text()
+    dockerfile = (Path(__file__).parents[3] / "sandbox" / "Dockerfile").read_text()
     for setting in ("PIP_NO_CACHE_DIR=1", "XDG_CACHE_HOME=/tmp/", "npm_config_cache=/tmp/"):
         assert setting in dockerfile
     assert "PYTHONDONTWRITEBYTECODE=1" in dockerfile
