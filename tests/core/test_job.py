@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from showcase.job import JOB_SUBDIRS, Job, JobError
+from showcase.core.job import JOB_SUBDIRS, Job, JobError
 
 URL = "https://github.com/Achyut0617/NearbyConnect"
 NOW = datetime(2026, 11, 30, 9, 0, 0)

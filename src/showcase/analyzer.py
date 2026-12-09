@@ -12,9 +12,9 @@ from datetime import datetime
 
 from showcase.brief import generate_brief
 from showcase.codemap import build_code_map
+from showcase.core.job import Job
+from showcase.core.llm import LLMClient, UsageLog
 from showcase.ingest import fetch_source, scan_tree
-from showcase.job import Job
-from showcase.llm import LLMClient, UsageLog
 
 INGEST_FILE = "ingest.json"
 CODE_MAP_FILE = "code_map.json"

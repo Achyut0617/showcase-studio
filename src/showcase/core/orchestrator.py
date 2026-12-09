@@ -6,8 +6,8 @@ import json
 import time
 from datetime import datetime
 
-from showcase.job import Job
-from showcase.stages import APPROVAL_FILE, STAGE_ORDER, ApprovalRequired, Stage
+from showcase.core.job import Job
+from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, ApprovalRequired, Stage
 
 
 def run_job(job: Job, stages: list[Stage], until: str | None = None) -> str:

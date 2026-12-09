@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from showcase.llm import (
+from showcase.core.llm import (
     BudgetExceeded,
     FakeLLM,
     LLMResult,

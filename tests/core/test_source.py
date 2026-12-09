@@ -1,6 +1,6 @@
 import pytest
 
-from showcase.source import project_name_from_source
+from showcase.core.source import project_name_from_source
 
 
 @pytest.mark.parametrize(

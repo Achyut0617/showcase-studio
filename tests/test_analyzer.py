@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 
 from showcase.analyzer import INGEST_FILE, AnalyzeStage
-from showcase.job import Job
+from showcase.core.job import Job
 
 
 def make_job(source, tmp_path):
@@ -76,7 +76,7 @@ BRIEF = {
 
 
 def test_analyze_writes_brief_with_llm_and_retries_once(tmp_path, sample_source):
-    from showcase.llm import FakeLLM
+    from showcase.core.llm import FakeLLM
 
     llm = FakeLLM(["sorry, no json", json.dumps(BRIEF)])
     job = make_job(sample_source, tmp_path)
@@ -93,7 +93,7 @@ def test_analyze_fails_after_second_bad_reply(tmp_path, sample_source):
     import pytest
 
     from showcase.brief import BriefError
-    from showcase.llm import FakeLLM
+    from showcase.core.llm import FakeLLM
 
     job = make_job(sample_source, tmp_path)
     with pytest.raises(BriefError):

@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from showcase.source import project_name_from_source
+from showcase.core.source import project_name_from_source
 
 JOB_SUBDIRS = ("input", "clips", "narration", "video", "docs", "publish", "logs")
 STATUSES = frozenset({"pending", "running", "done", "failed", "waiting_approval"})

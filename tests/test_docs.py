@@ -238,8 +238,8 @@ def test_write_docs_stage_writes_pages_index_and_log(tmp_path, sample_source):
     from datetime import datetime
 
     from showcase.analyzer import AnalyzeStage
+    from showcase.core.job import Job
     from showcase.docs import WriteDocsStage
-    from showcase.job import Job
 
     job = Job.create(sample_source, tmp_path / "jobs", now=datetime(2026, 11, 30, 9, 0, 0))
     AnalyzeStage().run(job)
@@ -254,8 +254,8 @@ def test_write_docs_stage_writes_pages_index_and_log(tmp_path, sample_source):
 
 
 def test_write_docs_stage_fails_clearly_without_analysis(tmp_path, sample_source):
+    from showcase.core.job import Job
     from showcase.docs import WriteDocsStage
-    from showcase.job import Job
 
     job = Job.create(sample_source, tmp_path / "jobs")
     with pytest.raises(DocsError, match="run the analyze stage first"):

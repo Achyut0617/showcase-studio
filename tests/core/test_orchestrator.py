@@ -3,9 +3,9 @@ from datetime import datetime
 
 import pytest
 
-from showcase.job import Job
-from showcase.orchestrator import approve, reset, run_job
-from showcase.stages import STAGE_ORDER, StubStage, default_stages
+from showcase.core.job import Job
+from showcase.core.orchestrator import approve, reset, run_job
+from showcase.core.stages import STAGE_ORDER, StubStage, default_stages
 
 
 @pytest.fixture
@@ -77,10 +77,10 @@ def test_finished_stages_record_duration(tmp_path, make_job):
 
 
 def test_default_pipeline_writes_docs(tmp_path, sample_source):
+    from showcase.core.job import Job
+    from showcase.core.orchestrator import run_job
+    from showcase.core.stages import default_stages
     from showcase.docs import WriteDocsStage
-    from showcase.job import Job
-    from showcase.orchestrator import run_job
-    from showcase.stages import default_stages
 
     stages = default_stages()
     assert any(isinstance(s, WriteDocsStage) for s in stages)

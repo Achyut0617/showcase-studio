@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from showcase.llm import LLMClient, Message, UsageLog, call
+from showcase.core.llm import LLMClient, Message, UsageLog, call
 
 PROMPT_BUDGET_CHARS = 60_000
 _README_CHARS = 6_000

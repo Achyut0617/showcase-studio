@@ -35,7 +35,7 @@ def test_run_bad_source_exits_2(tmp_path, capsys):
 
 def test_failed_job_exits_1(tmp_path, monkeypatch, sample_source):
     from showcase import cli
-    from showcase.stages import StubStage, default_stages
+    from showcase.core.stages import StubStage, default_stages
 
     class Boom(StubStage):
         def run(self, job):
@@ -100,7 +100,7 @@ def test_list_empty_dir(tmp_path, capsys):
 def test_docs_command_rewrites_pages(tmp_path, sample_source, capsys):
     from showcase.analyzer import AnalyzeStage
     from showcase.cli import main
-    from showcase.job import Job
+    from showcase.core.job import Job
 
     job = Job.create(sample_source, tmp_path / "jobs")
     AnalyzeStage().run(job)
@@ -111,7 +111,7 @@ def test_docs_command_rewrites_pages(tmp_path, sample_source, capsys):
 
 def test_docs_command_before_analyze_is_a_clean_error(tmp_path, sample_source, capsys):
     from showcase.cli import main
-    from showcase.job import Job
+    from showcase.core.job import Job
 
     job = Job.create(sample_source, tmp_path / "jobs")
     assert main(["docs", str(job.path)]) == 2
@@ -120,7 +120,7 @@ def test_docs_command_before_analyze_is_a_clean_error(tmp_path, sample_source, c
 
 def test_ctrl_c_exits_130_with_a_resume_hint(tmp_path, monkeypatch, capsys, sample_source):
     from showcase import cli
-    from showcase.stages import StubStage, default_stages
+    from showcase.core.stages import StubStage, default_stages
 
     class Interrupted(StubStage):
         def run(self, job):
@@ -167,7 +167,7 @@ def test_status_shows_total_time_and_next_stage(tmp_path, capsys, sample_source)
 
 
 def test_reset_command_reopens_stages(tmp_path, capsys, sample_source):
-    from showcase.job import Job
+    from showcase.core.job import Job
 
     main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
     job_dir = str(next((tmp_path / "jobs").iterdir()))
@@ -215,7 +215,7 @@ def test_status_json_is_parseable(tmp_path, capsys, sample_source):
 
 
 def test_stages_command_lists_pipeline_in_order(capsys):
-    from showcase.stages import STAGE_ORDER
+    from showcase.core.stages import STAGE_ORDER
 
     assert main(["stages"]) == 0
     lines = capsys.readouterr().out.splitlines()
