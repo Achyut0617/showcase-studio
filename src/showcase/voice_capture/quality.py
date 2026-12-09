@@ -15,6 +15,7 @@ from pathlib import Path
 
 FRAME_SECONDS = 0.02
 CLIP_LEVEL = 0.99  # samples at or above this fraction of full scale count as clipped
+DC_LIMIT = 0.02  # an average this far from zero wastes headroom and clicks at cuts
 
 GOOD, USABLE, REDO = "good", "usable", "redo"
 
@@ -36,6 +37,7 @@ class QualityReport:
     clipped_percent: float
     speech_percent: float  # share of the take that holds speech
     hum_hz: int = 0  # 50 or 60 when mains hum is heard in the pauses, else 0
+    dc_offset: float = 0.0  # average sample value; far from 0 = a mic/sound-card fault
     verdict: str = GOOD
     problems: list[str] = field(default_factory=list)
     tips: list[str] = field(default_factory=list)
@@ -184,9 +186,11 @@ def analyse(samples, rate: int) -> dict:
     if np is not None and len(samples):
         a = np.abs(np.asarray(samples, dtype=np.float64))
         peak, clipped = float(a.max()), int((a >= CLIP_LEVEL).sum())
+        dc = float(np.mean(samples))
     else:
         peak = max((abs(x) for x in samples), default=0.0)
         clipped = sum(1 for x in samples if abs(x) >= CLIP_LEVEL)
+        dc = sum(samples) / len(samples) if len(samples) else 0.0
     speech = _percentile(frames, 0.90)
     noise = _percentile(frames, 0.10)
     active = sum(1 for f in frames if f > speech - 20) if frames else 0
@@ -198,6 +202,7 @@ def analyse(samples, rate: int) -> dict:
         "clipped_percent": round(100 * clipped / max(1, len(samples)), 3),
         "speech_percent": round(100 * active / max(1, len(frames)), 1),
         "hum_hz": detect_hum(samples, rate, timeline, noise),
+        "dc_offset": round(dc, 4),
     }
 
 
@@ -231,6 +236,10 @@ def judge(report: QualityReport) -> QualityReport:
         warn.append(f"electrical hum at {report.hum_hz} Hz in the pauses")
         tips.append("Unplug the laptop/phone charger while recording and move away from fans, "
                     "tube lights and fridges. `showcase voice clean` also removes hum well.")
+    if abs(report.dc_offset) > DC_LIMIT:
+        warn.append(f"DC offset of {report.dc_offset:+.3f}: the wave is shifted off centre")
+        tips.append("Usually a cheap mic or sound card. In Audacity: Effect > Normalize with "
+                    "'Remove DC offset' ticked; try another mic or USB port if it comes back.")
     if report.speech_percent < 30 and report.seconds >= 3:
         warn.append(f"mostly silence: speech fills only {report.speech_percent:.0f}% of the take")
     report.problems = redo + warn

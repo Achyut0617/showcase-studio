@@ -117,3 +117,10 @@ def test_hum_is_found_without_numpy_too(make_wav, monkeypatch):
     path = make_wav(hum_hz=50, hum=0.01)
     monkeypatch.setitem(sys.modules, "numpy", None)
     assert check_file(path).hum_hz == 50
+
+
+def test_dc_offset_is_flagged(make_wav):
+    r = check_file(make_wav(dc=0.05))
+    assert r.dc_offset == pytest.approx(0.05, abs=0.01)
+    assert any("DC offset" in p for p in r.problems)
+    assert check_file(make_wav()).dc_offset == pytest.approx(0, abs=0.005)
