@@ -96,3 +96,24 @@ def test_fast_and_plain_levels_agree_on_a_long_take(make_wav, monkeypatch):
     plain = quality.check_file(path)
     for key in ("peak_db", "speech_db", "noise_db", "snr_db", "speech_percent"):
         assert abs(getattr(fast, key) - getattr(plain, key)) < 0.2, key
+
+
+@pytest.mark.parametrize("hz", [50, 60])
+def test_mains_hum_is_named_with_a_tip(make_wav, hz):
+    r = check_file(make_wav(hum_hz=hz, hum=0.01))
+    assert r.hum_hz == hz
+    assert any("hum" in p for p in r.problems)
+    assert any("charger" in t for t in r.tips)
+
+
+def test_no_hum_in_a_clean_take(make_wav):
+    assert check_file(make_wav()).hum_hz == 0
+    assert check_file(make_wav(noise=0.01)).hum_hz == 0
+
+
+def test_hum_is_found_without_numpy_too(make_wav, monkeypatch):
+    import sys
+
+    path = make_wav(hum_hz=50, hum=0.01)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    assert check_file(path).hum_hz == 50

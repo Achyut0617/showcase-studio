@@ -35,6 +35,7 @@ class QualityReport:
     snr_db: float
     clipped_percent: float
     speech_percent: float  # share of the take that holds speech
+    hum_hz: int = 0  # 50 or 60 when mains hum is heard in the pauses, else 0
     verdict: str = GOOD
     problems: list[str] = field(default_factory=list)
     tips: list[str] = field(default_factory=list)
@@ -110,7 +111,7 @@ def _decode(raw: bytes, width: int, channels: int):
 
 
 def _frame_levels(samples, rate: int) -> list[float]:
-    """dBFS of every 20 ms frame, sorted from quietest to loudest."""
+    """dBFS of every 20 ms frame, in time order."""
     n = max(1, int(rate * FRAME_SECONDS))
     np = _numpy()
     if np is not None:
@@ -120,17 +121,65 @@ def _frame_levels(samples, rate: int) -> list[float]:
             return []
         rms = np.sqrt((x[: count * n].reshape(count, n) ** 2).mean(axis=1))
         levels = np.where(rms > 1e-9, 20 * np.log10(np.maximum(rms, 1e-12)), -180.0)
-        return sorted(levels.tolist())
+        return levels.tolist()
     frames = []
     for start in range(0, len(samples) - n + 1, n):
         chunk = samples[start : start + n]
         frames.append(_db(math.sqrt(sum(x * x for x in chunk) / n)))
-    return sorted(frames)
+    return frames
+
+
+def _tone_share(segment, rate: int, freqs: tuple[float, ...]) -> float:
+    """Share of the segment's energy that sits at the given frequencies (0..about 1)."""
+    np = _numpy()
+    count = len(segment)
+    if count == 0:
+        return 0.0
+    if np is not None:
+        x = np.asarray(segment, dtype=np.float64)
+        energy = float((x * x).sum())
+        t = np.arange(count) / rate
+        power = sum(float(np.dot(x, np.cos(2 * math.pi * f * t))) ** 2
+                    + float(np.dot(x, np.sin(2 * math.pi * f * t))) ** 2 for f in freqs)
+    else:
+        energy = sum(v * v for v in segment)
+        power = 0.0
+        for f in freqs:
+            w = 2 * math.pi * f / rate
+            re = sum(v * math.cos(w * i) for i, v in enumerate(segment))
+            im = sum(v * math.sin(w * i) for i, v in enumerate(segment))
+            power += re * re + im * im
+    return power / (count / 2 * energy) if energy > 0 else 0.0
+
+
+def detect_hum(samples, rate: int, frames: list[float], noise_db: float) -> int:
+    """50 or 60 when electrical hum fills the pauses between words, else 0.
+
+    Looks only at the longest pause (frames near the noise floor), so speech does not
+    hide or fake it. A pure hum scores about 1, white noise close to 0.
+    """
+    n = max(1, int(rate * FRAME_SECONDS))
+    best_start, best_len, start = 0, 0, None
+    for i, level in enumerate([*frames, 999.0]):
+        if level <= noise_db + 6:
+            start = i if start is None else start
+        elif start is not None:
+            if i - start > best_len:
+                best_start, best_len = start, i - start
+            start = None
+    if best_len * FRAME_SECONDS < 0.2 or noise_db < -65:
+        return 0
+    first = best_start * n
+    segment = samples[first : first + min(best_len * n, rate)]
+    shares = {base: _tone_share(segment, rate, (base, 2 * base, 3 * base)) for base in (50, 60)}
+    base = max(shares, key=shares.get)
+    return base if shares[base] > 0.3 else 0
 
 
 def analyse(samples, rate: int) -> dict:
     """Levels of one mono signal: peak, speech, noise, SNR, clipping, speech share."""
-    frames = _frame_levels(samples, rate)
+    timeline = _frame_levels(samples, rate)
+    frames = sorted(timeline)
     np = _numpy()
     if np is not None and len(samples):
         a = np.abs(np.asarray(samples, dtype=np.float64))
@@ -148,6 +197,7 @@ def analyse(samples, rate: int) -> dict:
         "snr_db": round(speech - noise, 1),
         "clipped_percent": round(100 * clipped / max(1, len(samples)), 3),
         "speech_percent": round(100 * active / max(1, len(frames)), 1),
+        "hum_hz": detect_hum(samples, rate, timeline, noise),
     }
 
 
@@ -177,6 +227,10 @@ def judge(report: QualityReport) -> QualityReport:
     elif report.snr_db < 25:
         warn.append(f"some background noise: voice is {report.snr_db:.0f} dB above the room")
         tips.append("Usable, but `showcase voice clean` may improve it.")
+    if report.hum_hz:
+        warn.append(f"electrical hum at {report.hum_hz} Hz in the pauses")
+        tips.append("Unplug the laptop/phone charger while recording and move away from fans, "
+                    "tube lights and fridges. `showcase voice clean` also removes hum well.")
     if report.speech_percent < 30 and report.seconds >= 3:
         warn.append(f"mostly silence: speech fills only {report.speech_percent:.0f}% of the take")
     report.problems = redo + warn
