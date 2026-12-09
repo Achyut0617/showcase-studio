@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from showcase.voice_capture.clean import CleanError, clean_file
+from showcase.voice_capture.progress import format_progress, progress
 from showcase.voice_capture.quality import (
     REDO,
     AudioError,
@@ -53,6 +54,11 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
                        help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
     check.add_argument("--json", action="store_true", help="print the results as JSON")
 
+    status = vsub.add_parser("status", help="usable minutes per speaker against the 30-minute goal")
+    status.add_argument("--dir", type=Path, default=_default_root(),
+                        help="sessions folder (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
+    status.add_argument("--json", action="store_true", help="print the progress as JSON")
+
     consent = vsub.add_parser("consent", help="confirm the take where line 1 (consent) is read")
     consent.add_argument("take", type=Path, help="the recording that holds the consent line")
 
@@ -74,6 +80,13 @@ def run(args: argparse.Namespace) -> int:
             return 0
         if args.voice_command == "check":
             return _check(args.target, as_json=args.json)
+        if args.voice_command == "status":
+            speakers = progress(args.dir)
+            if args.json:
+                print(json.dumps([s.to_dict() for s in speakers], indent=2, ensure_ascii=False))
+            else:
+                print(format_progress(speakers) if speakers else f"no voice sessions in {args.dir}")
+            return 0
         if args.voice_command == "consent":
             folder = session_of(args.take.resolve())
             if folder is None:
