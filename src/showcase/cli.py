@@ -1,4 +1,4 @@
-"""Command line: showcase run | resume | status | approve | reset | list | docs | stages."""
+"""Command line: showcase run | resume | status | approve | reset | list | docs | stages | voice."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
+from showcase.voice_capture import commands as voice
 
 
 def _print_status(job: Job, final: str | None = None) -> None:
@@ -132,6 +133,7 @@ def _parser() -> argparse.ArgumentParser:
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
+    voice.add_parser(sub)
     return p
 
 
@@ -147,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
             _list_jobs(args.jobs_dir)
         elif args.command == "stages":
             _list_stages()
+        elif args.command == "voice":
+            return voice.run(args)
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":

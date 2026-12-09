@@ -1,0 +1,74 @@
+"""`showcase voice new | check` - the command-line side of voice capture."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from showcase.voice_capture.quality import REDO, AudioError, check_file, format_report, wav_files
+from showcase.voice_capture.script import CONSENT
+from showcase.voice_capture.session import new_session, save_quality, session_of
+
+
+def _default_root() -> Path:
+    return Path(os.environ.get("SHOWCASE_VOICE_DIR") or "voice-samples")
+
+
+def add_parser(sub: argparse._SubParsersAction) -> None:
+    voice = sub.add_parser("voice", help="record clean voice samples for the voice clone")
+    vsub = voice.add_subparsers(dest="voice_command", required=True)
+
+    new = vsub.add_parser("new", help="start a session: reading script + consent record")
+    new.add_argument("--name", required=True, help="the speaker's name (goes in the consent line)")
+    new.add_argument("--project", action="append", default=[], dest="projects",
+                     help="a project to talk about (repeat for several)")
+    new.add_argument("--minutes", type=float, default=10.0,
+                     help="minutes of speech in this session (default 10)")
+    new.add_argument("--part", type=int, default=1,
+                     help="session number: 2, 3 ... continue with new lines (default 1)")
+    new.add_argument("--lang", choices=sorted(CONSENT), default="en",
+                     help="en (full), hi or mr (starter sets)")
+    new.add_argument("--dir", type=Path, default=_default_root(),
+                     help="where sessions go (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
+
+    check = vsub.add_parser("check", help="say whether each take is good, usable or a re-take")
+    check.add_argument("target", type=Path, help="a .wav file or a folder of them")
+
+
+
+def run(args: argparse.Namespace) -> int:
+    try:
+        if args.voice_command == "new":
+            folder = new_session(args.dir, args.name, args.projects, args.minutes, args.lang,
+                                 part=args.part)
+            print(f"session ready: {folder}")
+            print(f"  1. read {folder / 'script.md'} - line 1 (your consent) comes first")
+            print(f"  2. save each take as WAV in {folder / 'takes'}")
+            print(f"  3. run: showcase voice check {folder / 'takes'}")
+            return 0
+        if args.voice_command == "check":
+            return _check(args.target)
+    except (AudioError, FileExistsError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 2
+
+
+def _check(target: Path) -> int:
+    files = wav_files(target)
+    if not files:
+        print(f"no .wav files in {target}")
+        return 1
+    reports = [check_file(f) for f in files]
+    for report in reports:
+        print(format_report(report))
+    keep = [r for r in reports if r.verdict != REDO]
+    minutes = sum(r.seconds for r in keep) / 60
+    print(f"\n{len(keep)}/{len(reports)} takes usable, {minutes:.1f} minutes of speech")
+    folder = session_of(target.resolve())
+    if folder:
+        print(f"saved: {save_quality(folder, reports)}")
+    return 0 if len(keep) == len(reports) else 1
+
