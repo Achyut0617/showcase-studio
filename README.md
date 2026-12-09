@@ -16,6 +16,28 @@ in the author's own (cloned) voice — published only after the author approves 
 > Anything only the LLM brief could say is left as a visible `TODO (author)`. Every other
 > agent is still a stub.
 
+## Folder structure
+
+```
+showcase-studio/
+├── src/showcase/
+│   ├── cli.py              the `showcase` command
+│   ├── core/               the backbone: job folder, stage order, orchestrator, LLM interface
+│   └── agents/             one folder per pipeline agent
+│       ├── analyzer/       stage `analyze`: file tree, code map, brief
+│       ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
+│       └── runner/         stage `run`: the locked-down Docker sandbox
+├── tests/                  same folders as src/showcase, one test file per module
+├── sandbox/Dockerfile      image that untrusted projects run inside
+├── Dockerfile              image of the app itself
+├── docker-compose.yml      build and run the app with one command
+├── Makefile                short names for common commands (`make help`)
+├── .env.example            settings you can change
+└── docs/                   design, plans and guides
+```
+
+New agents go in `agents/<name>/` and are switched on in `core/stages.py`.
+
 ## How it works
 
 A fixed backbone (the **Orchestrator**) runs eleven stages in order. Each stage is an
@@ -34,8 +56,10 @@ jobs/<project>-<YYYYMMDD-HHMMSS>/
 
 ## Quick start
 
+With Python 3.11 or newer:
+
 ```bash
-pip install -e .[dev]
+pip install -e .[dev,fast]        # or: make install
 
 showcase run https://github.com/Achyut0617/NearbyConnect   # walks all stages, stops before publish
 showcase status jobs/nearbyconnect-<timestamp>
@@ -70,6 +94,16 @@ stage names explicitly are passed in, and `/tmp` is a size-limited tmpfs, 512m b
 ```bash
 docker build -t showcase-sandbox:base sandbox/
 ```
+
+## Run it with Docker (no Python needed)
+
+```bash
+make docker                                                  # builds the app + sandbox images
+docker compose run --rm showcase run https://github.com/Achyut0617/NearbyConnect
+docker compose run --rm showcase list
+```
+
+Jobs land in `./jobs` and voice sessions in `./voice-samples` on your machine.
 
 ## Commit convention
 
