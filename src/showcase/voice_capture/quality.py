@@ -1,6 +1,7 @@
 """Check a voice take and say in plain words whether to keep it.
 
 Reads WAV files with the standard library (numpy is used when installed, for speed).
+Phone recordings (.m4a, .mp3, .opus, .amr ...) are converted to WAV with ffmpeg first.
 The signal is cut into 20 ms frames; the loudest frames are the speech level and the
 quietest are the room's noise floor, so their difference estimates the signal-to-noise
 ratio without needing a separate silence recording.
@@ -9,6 +10,9 @@ ratio without needing a separate silence recording.
 from __future__ import annotations
 
 import math
+import shutil
+import subprocess
+import tempfile
 import wave
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -18,6 +22,16 @@ CLIP_LEVEL = 0.99  # samples at or above this fraction of full scale count as cl
 DC_LIMIT = 0.02  # an average this far from zero wastes headroom and clicks at cuts
 
 GOOD, USABLE, REDO = "good", "usable", "redo"
+
+# What phones and voice-note apps save. Read through ffmpeg; WAV needs nothing extra.
+PHONE_FORMATS = (".m4a", ".mp3", ".aac", ".ogg", ".opus", ".flac", ".amr", ".3gp", ".webm",
+                 ".wma")
+AUDIO_FORMATS = (".wav", *PHONE_FORMATS)
+FFMPEG_HINT = (
+    "install ffmpeg (Windows: winget install Gyan.FFmpeg, Ubuntu: sudo apt install ffmpeg, "
+    "macOS: brew install ffmpeg), or export the take as WAV from the recorder app"
+)
+_run = subprocess.run  # replaced in tests
 
 
 class AudioError(Exception):
@@ -247,9 +261,27 @@ def judge(report: QualityReport) -> QualityReport:
     return report
 
 
+def to_wav(source: Path, out_dir: Path) -> Path:
+    """Convert a phone recording to a 16-bit WAV in ``out_dir`` with ffmpeg."""
+    exe = shutil.which("ffmpeg")
+    if exe is None:
+        raise AudioError(f"{source.name}: reading {source.suffix} files needs ffmpeg - "
+                         + FFMPEG_HINT)
+    target = Path(out_dir) / f"{source.stem}.wav"
+    result = _run([exe, "-nostdin", "-loglevel", "error", "-y", "-i", str(source),
+                   "-c:a", "pcm_s16le", str(target)], capture_output=True, text=True)
+    if result.returncode != 0 or not target.is_file():
+        raise AudioError(f"{source.name}: ffmpeg could not read it ({result.stderr.strip()})")
+    return target
+
+
 def check_file(path: str | Path) -> QualityReport:
     path = Path(path)
-    samples, rate, channels = read_wav(path)
+    if path.suffix.lower() in PHONE_FORMATS:
+        with tempfile.TemporaryDirectory() as tmp:
+            samples, rate, channels = read_wav(to_wav(path, Path(tmp)))
+    else:
+        samples, rate, channels = read_wav(path)
     levels = analyse(samples, rate)
     report = QualityReport(
         file=str(path), seconds=round(len(samples) / rate, 2) if rate else 0.0,
@@ -258,11 +290,12 @@ def check_file(path: str | Path) -> QualityReport:
     return judge(report)
 
 
-def wav_files(target: str | Path) -> list[Path]:
-    """A single .wav file, or every .wav in a folder (not recursive), sorted by name."""
+def audio_files(target: str | Path) -> list[Path]:
+    """One audio file, or every WAV/phone recording in a folder (not recursive), by name."""
     target = Path(target)
     if target.is_dir():
-        return sorted(p for p in target.glob("*.wav") if p.is_file())
+        return sorted(p for p in target.iterdir()
+                      if p.is_file() and p.suffix.lower() in AUDIO_FORMATS)
     if target.is_file():
         return [target]
     raise AudioError(f"{target}: no such file or folder")

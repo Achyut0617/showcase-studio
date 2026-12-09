@@ -74,4 +74,4 @@ def test_clean_file_renames_the_output(tmp_path, monkeypatch):
 
 def test_voice_clean_empty_folder_says_so(tmp_path, capsys):
     assert main(["voice", "clean", str(tmp_path)]) == 1
-    assert "no .wav files" in capsys.readouterr().out
+    assert "no recordings" in capsys.readouterr().out

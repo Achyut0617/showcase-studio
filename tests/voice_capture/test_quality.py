@@ -5,9 +5,9 @@ from showcase.voice_capture.quality import (
     REDO,
     USABLE,
     AudioError,
+    audio_files,
     check_file,
     format_report,
-    wav_files,
 )
 
 
@@ -62,12 +62,14 @@ def test_not_a_wav_explains_how_to_convert(tmp_path):
         check_file(bad)
 
 
-def test_wav_files_lists_a_folder_sorted(make_wav, tmp_path):
+def test_audio_files_lists_recordings_in_a_folder_sorted(make_wav, tmp_path):
     make_wav("b.wav", seconds=0.1)
     make_wav("a.wav", seconds=0.1)
-    assert [p.name for p in wav_files(tmp_path)] == ["a.wav", "b.wav"]
+    (tmp_path / "c.M4A").write_bytes(b"x")
+    (tmp_path / "notes.txt").write_text("not audio")
+    assert [p.name for p in audio_files(tmp_path)] == ["a.wav", "b.wav", "c.M4A"]
     with pytest.raises(AudioError):
-        wav_files(tmp_path / "missing")
+        audio_files(tmp_path / "missing")
 
 
 def test_report_text_names_the_verdict(make_wav):
@@ -124,3 +126,48 @@ def test_dc_offset_is_flagged(make_wav):
     assert r.dc_offset == pytest.approx(0.05, abs=0.01)
     assert any("DC offset" in p for p in r.problems)
     assert check_file(make_wav()).dc_offset == pytest.approx(0, abs=0.005)
+
+
+def test_phone_recording_without_ffmpeg_says_how_to_install(tmp_path, monkeypatch):
+    from showcase.voice_capture import quality
+
+    monkeypatch.setattr(quality.shutil, "which", lambda name: None)
+    take = tmp_path / "take.m4a"
+    take.write_bytes(b"fake")
+    with pytest.raises(AudioError, match="winget install Gyan.FFmpeg"):
+        check_file(take)
+
+
+def test_phone_recording_is_converted_then_checked(make_wav, tmp_path, monkeypatch):
+    import shutil
+
+    from showcase.voice_capture import quality
+
+    wav = make_wav("source.wav")
+    monkeypatch.setattr(quality.shutil, "which", lambda name: "ffmpeg")
+
+    class Done:
+        returncode, stderr = 0, ""
+
+    def fake_ffmpeg(cmd, **kw):
+        shutil.copy(wav, cmd[-1])
+        return Done()
+
+    monkeypatch.setattr(quality, "_run", fake_ffmpeg)
+    take = tmp_path / "voice-note.opus"
+    take.write_bytes(b"fake")
+    r = check_file(take)
+    assert r.file.endswith("voice-note.opus") and r.verdict == GOOD
+
+
+def test_real_ffmpeg_round_trip(make_wav, tmp_path):
+    import shutil
+    import subprocess
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg not installed")
+    wav = make_wav("source.wav")
+    mp3 = tmp_path / "take.mp3"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(wav), str(mp3)], check=True)
+    r = check_file(mp3)
+    assert r.verdict in (GOOD, "usable") and 3.9 < r.seconds < 4.2

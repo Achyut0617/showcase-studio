@@ -8,7 +8,14 @@ import sys
 from pathlib import Path
 
 from showcase.voice_capture.clean import CleanError, clean_file
-from showcase.voice_capture.quality import REDO, AudioError, check_file, format_report, wav_files
+from showcase.voice_capture.quality import (
+    REDO,
+    AudioError,
+    audio_files,
+    check_file,
+    format_report,
+    to_wav,
+)
 from showcase.voice_capture.script import CONSENT
 from showcase.voice_capture.session import new_session, save_quality, session_of
 
@@ -35,7 +42,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
                      help="where sessions go (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
 
     check = vsub.add_parser("check", help="say whether each take is good, usable or a re-take")
-    check.add_argument("target", type=Path, help="a .wav file or a folder of them")
+    check.add_argument("target", type=Path,
+                       help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
 
     clean = vsub.add_parser("clean", help="remove background noise (needs DeepFilterNet)")
     clean.add_argument("target", type=Path, help="a .wav file or a folder of them")
@@ -63,9 +71,9 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _check(target: Path) -> int:
-    files = wav_files(target)
+    files = audio_files(target)
     if not files:
-        print(f"no .wav files in {target}")
+        print(f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
         return 1
     reports = [check_file(f) for f in files]
     for report in reports:
@@ -80,15 +88,18 @@ def _check(target: Path) -> int:
 
 
 def _clean(target: Path, out: Path | None) -> int:
-    files = wav_files(target)
+    files = audio_files(target)
     if not files:
-        print(f"no .wav files in {target}")
+        print(f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
         return 1
     folder = session_of(target.resolve())
     out = out or ((folder / "clean") if folder else target.resolve().parent / "clean")
     worse = 0
     for f in files:
         before = check_file(f)
+        if f.suffix.lower() != ".wav":  # DeepFilterNet reads WAV only
+            out.mkdir(parents=True, exist_ok=True)
+            f = to_wav(f, out)
         cleaned = clean_file(f, out)
         after = check_file(cleaned)
         print(f"{f.name}: SNR {before.snr_db:.0f} -> {after.snr_db:.0f} dB, "
