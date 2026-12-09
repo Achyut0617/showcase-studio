@@ -14,8 +14,8 @@ in the author's own (cloned) voice — published only after the author approves 
 > folder tree, Mermaid dependency graph, install/run/test steps that cite their manifest,
 > env var names from `.env.example`, and a guided read of the code in the order it runs.
 > Anything only the LLM brief could say is left as a visible `TODO (author)`. Every other
-> agent is still a stub. **Voice capture** (`showcase voice`) writes a reading script with a
-> consent line, checks every recorded take and can clean background noise.
+> agent is still a stub. **Voice capture** (`showcase voice`) takes a speaker from a reading
+> script with a consent line to a checked, consented dataset ready for the voice clone.
 
 ## Folder structure
 
@@ -110,24 +110,37 @@ Jobs land in `./jobs` and voice sessions in `./voice-samples` on your machine.
 ## Voice capture
 
 Records the samples the voice clone learns from. It works on a phone in a noisy room:
-it tells you which takes to keep and which to record again.
+it tells you which takes to keep and which to record again, and builds the dataset.
 
 ```bash
+# 1. start a session: script.md to read, line 1 = your consent
 showcase voice new --name "Achyut Yesare" --project Revivo --project NearbyConnect
-#   -> voice-samples/achyut-yesare-<date>-part1/script.md  (line 1 = your consent)
-#   record each take as WAV into .../takes/, then:
-showcase voice check voice-samples/achyut-yesare-<date>-part1/takes
-#   GOOD / USABLE / REDO per take, in plain words, plus total usable minutes
-showcase voice clean voice-samples/achyut-yesare-<date>-part1/takes   # optional
-showcase voice new --name "Achyut Yesare" --part 2           # next session, new lines
+# 2. record takes into .../takes/ - WAV or straight from the phone (.m4a .mp3 .opus .amr ...)
+showcase voice check   voice-samples/achyut-yesare-<date>-part1/takes   # GOOD / USABLE / REDO
+showcase voice consent voice-samples/achyut-yesare-<date>-part1/takes/take-01.m4a
+# 3. optional
+showcase voice clean   voice-samples/achyut-yesare-<date>-part1/takes   # remove noise and hum
+showcase voice split   voice-samples/achyut-yesare-<date>-part1/takes   # 3-15 s clips
+# 4. how far you are, then the next part with new lines
+showcase voice status                                  # [#######-----] 18.2 / 30 min usable
+showcase voice new --name "Achyut Yesare" --part 2
+# 5. the dataset for the cloning tool (consented sessions only)
+showcase voice export --out voice-dataset              # wavs/ + manifest.csv
 ```
 
-- `--lang hi` or `--lang mr` gives Hindi or Marathi starter scripts.
+| Command | What it does |
+| --- | --- |
+| `voice new` | Reading script: consent first, then narration, technical words, numbers, moods and "just talk" prompts. `--lang hi` / `--lang mr` for Hindi or Marathi, `--part N` for new lines. |
+| `voice check` | Rates each take and says why: noise, 50/60 Hz hum, clipping, too quiet, DC offset, too short, low sample rate. `--json` for scripts. |
+| `voice consent` | Marks the take holding the consent line; stores its SHA-256 so it can't be swapped. |
+| `voice clean` | DeepFilterNet noise removal, then re-checks (`pip install -e .[voice-clean]`, about 1 GB). Voices over voices, echo and clipping still need a re-take. |
+| `voice split` | Cuts takes at natural pauses into clips of `--min` 3 to `--max` 15 seconds. |
+| `voice status` | Usable minutes per speaker against the 30-minute goal, and the next step. |
+| `voice export` | Copies usable clips into one folder with `manifest.csv`. Sessions without confirmed consent are skipped. |
+
+- Phone formats need `ffmpeg` (Windows: `winget install Gyan.FFmpeg`).
 - "Just talk" lines have no text to read, so people who find reading hard can still record.
-- `voice clean` needs `pip install -e .[voice-clean]` (DeepFilterNet, about 1 GB). It
-  removes steady noise (fans, traffic, hum); voices over voices, echo and clipping still
-  need a re-take.
-- Recordings stay on your machine: `voice-samples/` is git-ignored.
+- Recordings stay on your machine: `voice-samples/` and `voice-dataset/` are git-ignored.
 
 See [`docs/voice-recording-guide.md`](docs/voice-recording-guide.md) for recording tips.
 
