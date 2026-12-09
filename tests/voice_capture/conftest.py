@@ -20,6 +20,7 @@ def write_wav(path, seconds=4.0, rate=48000, amp=0.3, noise=0.0005, width=2, cha
         v = int(max(-1.0, min(1.0, x)) * full)
         sample = v.to_bytes(width, "little", signed=True) if width != 2 else struct.pack("<h", v)
         frames += sample * channels
+    path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as w:
         w.setnchannels(channels)
         w.setsampwidth(width)

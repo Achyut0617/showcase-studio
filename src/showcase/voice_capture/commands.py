@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from showcase.voice_capture.clean import CleanError, clean_file
+from showcase.voice_capture.export import export_dataset
 from showcase.voice_capture.progress import format_progress, progress
 from showcase.voice_capture.quality import (
     REDO,
@@ -61,6 +62,12 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     split.add_argument("--max", type=float, default=15.0, help="longest clip in seconds (15)")
     split.add_argument("--out", type=Path, help="output folder (default: <session>/clips)")
 
+    export = vsub.add_parser("export", help="collect usable clips (consented sessions only)")
+    export.add_argument("--out", type=Path, required=True, help="dataset folder to write")
+    export.add_argument("--speaker", help="only this speaker's sessions")
+    export.add_argument("--dir", type=Path, default=_default_root(),
+                        help="sessions folder (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
+
     status = vsub.add_parser("status", help="usable minutes per speaker against the 30-minute goal")
     status.add_argument("--dir", type=Path, default=_default_root(),
                         help="sessions folder (default: $SHOWCASE_VOICE_DIR or ./voice-samples)")
@@ -89,6 +96,14 @@ def run(args: argparse.Namespace) -> int:
             return _check(args.target, as_json=args.json)
         if args.voice_command == "split":
             return _split(args.target, args.out, args.min, args.max)
+        if args.voice_command == "export":
+            res = export_dataset(args.dir, args.out, args.speaker)
+            print(f"{res.clips} clips, {res.seconds / 60:.1f} minutes -> {args.out}")
+            for name in res.skipped_sessions:
+                print(f"  skipped {name}: consent not confirmed (showcase voice consent <take>)")
+            for name in res.rejected:
+                print(f"  left out {name}: needs a re-take")
+            return 0 if res.clips else 1
         if args.voice_command == "status":
             speakers = progress(args.dir)
             if args.json:
