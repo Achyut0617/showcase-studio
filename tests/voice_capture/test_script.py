@@ -55,3 +55,9 @@ def test_parts_continue_without_repeating():
 def test_markdown_marks_free_talk_lines():
     md = render_markdown(build_script("A", "d", minutes=10), "A")
     assert "just talk" in md
+
+
+def test_hindi_script_is_long_enough_and_neutral():
+    lines = build_script("आशा", "2026-12-09", ["Revivo"], minutes=99, lang="hi")
+    assert estimate_minutes(lines, "hi") > 8
+    assert not any("दिखाऊँगा" in line.text for line in lines)  # no masculine-only line
