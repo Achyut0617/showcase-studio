@@ -75,3 +75,13 @@ def test_clean_file_renames_the_output(tmp_path, monkeypatch):
 def test_voice_clean_empty_folder_says_so(tmp_path, capsys):
     assert main(["voice", "clean", str(tmp_path)]) == 1
     assert "no recordings" in capsys.readouterr().out
+
+
+def test_voice_check_json(tmp_path, capsys):
+    from tests.voice_capture.conftest import write_wav
+
+    write_wav(tmp_path / "t1.wav")
+    assert main(["voice", "check", str(tmp_path), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["usable"] == data["total"] == 1
+    assert data["takes"][0]["verdict"] == "good" and data["saved"] is None

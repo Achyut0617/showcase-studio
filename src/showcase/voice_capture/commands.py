@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -44,6 +45,7 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     check = vsub.add_parser("check", help="say whether each take is good, usable or a re-take")
     check.add_argument("target", type=Path,
                        help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
+    check.add_argument("--json", action="store_true", help="print the results as JSON")
 
     clean = vsub.add_parser("clean", help="remove background noise (needs DeepFilterNet)")
     clean.add_argument("target", type=Path, help="a .wav file or a folder of them")
@@ -61,7 +63,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"  3. run: showcase voice check {folder / 'takes'}")
             return 0
         if args.voice_command == "check":
-            return _check(args.target)
+            return _check(args.target, as_json=args.json)
         if args.voice_command == "clean":
             return _clean(args.target, args.out)
     except (AudioError, CleanError, FileExistsError, ValueError) as exc:
@@ -70,20 +72,28 @@ def run(args: argparse.Namespace) -> int:
     return 2
 
 
-def _check(target: Path) -> int:
+def _check(target: Path, as_json: bool = False) -> int:
     files = audio_files(target)
     if not files:
-        print(f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
+        print(json.dumps({"takes": []}) if as_json else
+              f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
         return 1
     reports = [check_file(f) for f in files]
-    for report in reports:
-        print(format_report(report))
     keep = [r for r in reports if r.verdict != REDO]
     minutes = sum(r.seconds for r in keep) / 60
-    print(f"\n{len(keep)}/{len(reports)} takes usable, {minutes:.1f} minutes of speech")
     folder = session_of(target.resolve())
-    if folder:
-        print(f"saved: {save_quality(folder, reports)}")
+    saved = save_quality(folder, reports) if folder else None
+    if as_json:
+        print(json.dumps({"usable": len(keep), "total": len(reports),
+                          "usable_minutes": round(minutes, 2),
+                          "saved": str(saved) if saved else None,
+                          "takes": [r.to_dict() for r in reports]}, indent=2))
+    else:
+        for report in reports:
+            print(format_report(report))
+        print(f"\n{len(keep)}/{len(reports)} takes usable, {minutes:.1f} minutes of speech")
+        if saved:
+            print(f"saved: {saved}")
     return 0 if len(keep) == len(reports) else 1
 
 
