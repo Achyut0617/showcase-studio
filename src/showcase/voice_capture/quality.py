@@ -54,8 +54,8 @@ def _percentile(sorted_values: list[float], fraction: float) -> float:
     return sorted_values[index]
 
 
-def read_wav(path: Path) -> tuple[list[float], int, int]:
-    """Return (mono samples in -1..1, sample rate, channel count)."""
+def read_wav(path: Path) -> tuple:
+    """Return (mono samples in -1..1 as a numpy array or list, sample rate, channel count)."""
     try:
         with wave.open(str(path), "rb") as w:
             channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
@@ -70,11 +70,17 @@ def read_wav(path: Path) -> tuple[list[float], int, int]:
     return _decode(raw, width, channels), rate, channels
 
 
-def _decode(raw: bytes, width: int, channels: int) -> list[float]:
+def _numpy():
+    """numpy when installed (pip install .[fast]), else None: every check works without it."""
     try:
-        import numpy as np
-    except ImportError:  # pragma: no cover - exercised only without numpy
-        np = None
+        import numpy
+    except ImportError:
+        return None
+    return numpy
+
+
+def _decode(raw: bytes, width: int, channels: int):
+    np = _numpy()
     full = float(2 ** (8 * width - 1))
     if np is not None:
         if width == 3:
@@ -89,7 +95,7 @@ def _decode(raw: bytes, width: int, channels: int) -> list[float]:
         data = np.asarray(ints, dtype=np.float64) / full
         if channels > 1:
             data = data[: len(data) - len(data) % channels].reshape(-1, channels).mean(axis=1)
-        return data.tolist()
+        return data
     values = []
     for i in range(0, len(raw) - width + 1, width):
         chunk = raw[i : i + width]
@@ -103,16 +109,35 @@ def _decode(raw: bytes, width: int, channels: int) -> list[float]:
     return [v / full for v in values]
 
 
-def analyse(samples: list[float], rate: int) -> dict:
-    """Levels of one mono signal: peak, speech, noise, SNR, clipping, speech share."""
+def _frame_levels(samples, rate: int) -> list[float]:
+    """dBFS of every 20 ms frame, sorted from quietest to loudest."""
     n = max(1, int(rate * FRAME_SECONDS))
+    np = _numpy()
+    if np is not None:
+        x = np.asarray(samples, dtype=np.float64)
+        count = len(x) // n
+        if count == 0:
+            return []
+        rms = np.sqrt((x[: count * n].reshape(count, n) ** 2).mean(axis=1))
+        levels = np.where(rms > 1e-9, 20 * np.log10(np.maximum(rms, 1e-12)), -180.0)
+        return sorted(levels.tolist())
     frames = []
     for start in range(0, len(samples) - n + 1, n):
         chunk = samples[start : start + n]
         frames.append(_db(math.sqrt(sum(x * x for x in chunk) / n)))
-    frames.sort()
-    peak = max((abs(x) for x in samples), default=0.0)
-    clipped = sum(1 for x in samples if abs(x) >= CLIP_LEVEL)
+    return sorted(frames)
+
+
+def analyse(samples, rate: int) -> dict:
+    """Levels of one mono signal: peak, speech, noise, SNR, clipping, speech share."""
+    frames = _frame_levels(samples, rate)
+    np = _numpy()
+    if np is not None and len(samples):
+        a = np.abs(np.asarray(samples, dtype=np.float64))
+        peak, clipped = float(a.max()), int((a >= CLIP_LEVEL).sum())
+    else:
+        peak = max((abs(x) for x in samples), default=0.0)
+        clipped = sum(1 for x in samples if abs(x) >= CLIP_LEVEL)
     speech = _percentile(frames, 0.90)
     noise = _percentile(frames, 0.10)
     active = sum(1 for f in frames if f > speech - 20) if frames else 0

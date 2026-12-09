@@ -83,3 +83,16 @@ def test_works_without_numpy(make_wav, monkeypatch):
     without = check_file(path)
     assert without.verdict == with_numpy.verdict
     assert abs(without.snr_db - with_numpy.snr_db) < 0.5
+
+
+def test_fast_and_plain_levels_agree_on_a_long_take(make_wav, monkeypatch):
+    import sys
+
+    from showcase.voice_capture import quality
+
+    path = make_wav(seconds=20, noise=0.01)
+    fast = quality.check_file(path)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    plain = quality.check_file(path)
+    for key in ("peak_db", "speech_db", "noise_db", "snr_db", "speech_percent"):
+        assert abs(getattr(fast, key) - getattr(plain, key)) < 0.2, key
