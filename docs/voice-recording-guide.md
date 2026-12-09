@@ -51,8 +51,26 @@ showcase voice check voice-samples/<session>/takes            # keep or re-recor
 ```
 
 The script starts with a consent line, mixes the kinds of lines listed above and adds
-"just talk" prompts. `voice check` flags noise, clipping, low volume, short takes and a
-wrong sample rate, with a tip for each.
+"just talk" prompts. `voice check` flags noise, electrical hum, clipping, low volume,
+DC offset, short takes and a wrong sample rate, with a tip for each. After that:
+`voice consent` (the take with line 1), `voice split`, `voice status`, `voice export`.
+
+## Recording with only a phone, in a noisy place
+
+You don't need a studio. These matter far more than the microphone:
+
+1. **Pick the quietest 30 minutes of the day.** Late night or early morning, when traffic,
+   neighbours and pressure cookers are quiet.
+2. **Make a small soft corner.** Sit facing a cupboard of clothes, or put a blanket over
+   your head and the phone. Soft things stop echo from bare walls and tin roofs.
+3. **Unplug the charger** and switch off fans and tube lights while recording: they
+   cause the 50 Hz hum `voice check` warns about.
+4. **Hold the phone one hand-span away**, slightly to the side of your mouth, and use the
+   phone's own voice recorder or WhatsApp-style voice notes. Any format works.
+5. **Record 1-2 minute takes** and run `showcase voice check` after the first one. Fix the
+   room before recording the rest, not after.
+6. **If someone talks in the background, record that line again.** Cleaning removes fans
+   and traffic, but not other voices.
 
 ## Files
 
@@ -73,9 +91,10 @@ private backup (an external drive or private cloud folder).
 ## Checklist
 
 - [ ] Quiet room, fan/AC off
-- [ ] WAV, mono, 44.1 or 48 kHz
+- [ ] WAV (or a phone format with ffmpeg installed), 44.1 or 48 kHz
 - [ ] Peaks around −12 dB, no clipping
-- [ ] 3 sessions × ~10 min
+- [ ] 3 sessions × ~10 min (`showcase voice status` shows how far you are)
+- [ ] Consent take confirmed (`showcase voice consent <take>`)
 - [ ] Mistakes trimmed, long silences cut to under 1 s
 - [ ] Files named as above, backed up privately
 - [ ] Mark task **T0.4** done: commit `T0.4 done` or set it in the tracker
