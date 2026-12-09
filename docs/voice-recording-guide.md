@@ -43,14 +43,28 @@ Mix these in each session so the model hears your full range:
 - If you stumble, pause, then repeat the sentence. Cut the mistake later; don't stop the recording.
 - Drink water; avoid recording with a cold or right after shouting.
 
+## Let the tool guide you
+
+```bash
+showcase voice new --name "Your Name" --project YourProject   # makes script.md to read
+showcase voice check voice-samples/<session>/takes            # keep or re-record each take
+```
+
+The script starts with a consent line, mixes the kinds of lines listed above and adds
+"just talk" prompts. `voice check` flags noise, clipping, low volume, short takes and a
+wrong sample rate, with a tip for each.
+
 ## Files
 
 ```
 voice-samples/
-  session-01.wav
-  session-02.wav
-  session-03.wav
-  notes.txt        # date, mic, room, anything unusual
+  your-name-20261209-part1/
+    script.md      what to read
+    consent.json   who agreed, when, the exact sentence
+    takes/         your WAV files (take-01.wav, take-02.wav ...)
+    quality.json   written by `showcase voice check`
+  your-name-20261210-part2/
+  ...
 ```
 
 `voice-samples/` is in `.gitignore`: **your voice never goes to GitHub.** Keep a

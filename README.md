@@ -14,7 +14,8 @@ in the author's own (cloned) voice — published only after the author approves 
 > folder tree, Mermaid dependency graph, install/run/test steps that cite their manifest,
 > env var names from `.env.example`, and a guided read of the code in the order it runs.
 > Anything only the LLM brief could say is left as a visible `TODO (author)`. Every other
-> agent is still a stub.
+> agent is still a stub. **Voice capture** (`showcase voice`) writes a reading script with a
+> consent line, checks every recorded take and can clean background noise.
 
 ## Folder structure
 
@@ -23,10 +24,11 @@ showcase-studio/
 ├── src/showcase/
 │   ├── cli.py              the `showcase` command
 │   ├── core/               the backbone: job folder, stage order, orchestrator, LLM interface
-│   └── agents/             one folder per pipeline agent
-│       ├── analyzer/       stage `analyze`: file tree, code map, brief
-│       ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
-│       └── runner/         stage `run`: the locked-down Docker sandbox
+│   ├── agents/             one folder per pipeline agent
+│   │   ├── analyzer/       stage `analyze`: file tree, code map, brief
+│   │   ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
+│   │   └── runner/         stage `run`: the locked-down Docker sandbox
+│   └── voice_capture/      record clean voice samples: script, quality check, noise cleaning
 ├── tests/                  same folders as src/showcase, one test file per module
 ├── sandbox/Dockerfile      image that untrusted projects run inside
 ├── Dockerfile              image of the app itself
@@ -104,6 +106,30 @@ docker compose run --rm showcase list
 ```
 
 Jobs land in `./jobs` and voice sessions in `./voice-samples` on your machine.
+
+## Voice capture
+
+Records the samples the voice clone learns from. It works on a phone in a noisy room:
+it tells you which takes to keep and which to record again.
+
+```bash
+showcase voice new --name "Achyut Yesare" --project Revivo --project NearbyConnect
+#   -> voice-samples/achyut-yesare-<date>-part1/script.md  (line 1 = your consent)
+#   record each take as WAV into .../takes/, then:
+showcase voice check voice-samples/achyut-yesare-<date>-part1/takes
+#   GOOD / USABLE / REDO per take, in plain words, plus total usable minutes
+showcase voice clean voice-samples/achyut-yesare-<date>-part1/takes   # optional
+showcase voice new --name "Achyut Yesare" --part 2           # next session, new lines
+```
+
+- `--lang hi` or `--lang mr` gives Hindi or Marathi starter scripts.
+- "Just talk" lines have no text to read, so people who find reading hard can still record.
+- `voice clean` needs `pip install -e .[voice-clean]` (DeepFilterNet, about 1 GB). It
+  removes steady noise (fans, traffic, hum); voices over voices, echo and clipping still
+  need a re-take.
+- Recordings stay on your machine: `voice-samples/` is git-ignored.
+
+See [`docs/voice-recording-guide.md`](docs/voice-recording-guide.md) for recording tips.
 
 ## Commit convention
 
