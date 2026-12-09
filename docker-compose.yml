@@ -1,0 +1,22 @@
+# One command to build and use Showcase Studio without installing Python:
+#
+#   make docker                               # builds the app image and the sandbox image
+#   docker compose run --rm showcase run https://github.com/Achyut0617/NearbyConnect
+#   docker compose run --rm showcase list
+#   docker compose run --rm showcase voice check /data/voice-samples
+#
+# Jobs and voice samples are saved in ./jobs and ./voice-samples on your machine.
+services:
+  showcase:
+    build: .
+    image: showcase-studio:latest
+    volumes:
+      - ./jobs:/data/jobs
+      - ./voice-samples:/data/voice-samples
+
+  # Not a long-running service: listed here so `docker compose build` also builds
+  # the locked-down image that untrusted projects run inside.
+  sandbox:
+    build: ./sandbox
+    image: showcase-sandbox:base
+    profiles: ["never-start"]
