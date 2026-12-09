@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install test lint fix docker sandbox voice-new voice-check clean
+.PHONY: help install test lint fix docker sandbox voice-new voice-check voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -28,6 +28,15 @@ voice-new:       ## start a voice session: make voice-new NAME="Your Name" PROJE
 
 voice-check:     ## check every take: make voice-check DIR=voice-samples/<session>/takes
 	showcase voice check "$(DIR)"
+
+voice-split:     ## cut takes into 3-15 s clips: make voice-split DIR=voice-samples/<session>/takes
+	showcase voice split "$(DIR)"
+
+voice-status:    ## usable minutes per speaker against the 30-minute goal
+	showcase voice status
+
+voice-export:    ## dataset for the cloning tool: make voice-export OUT=voice-dataset
+	showcase voice export --out "$(or $(OUT),voice-dataset)"
 
 clean:           ## delete caches and build output (never jobs or voice samples)
 	rm -rf .pytest_cache .ruff_cache build dist src/*.egg-info
