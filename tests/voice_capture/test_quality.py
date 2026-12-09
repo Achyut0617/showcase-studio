@@ -1,0 +1,85 @@
+import pytest
+
+from showcase.voice_capture.quality import (
+    GOOD,
+    REDO,
+    USABLE,
+    AudioError,
+    check_file,
+    format_report,
+    wav_files,
+)
+
+
+def test_clean_take_is_good(make_wav):
+    r = check_file(make_wav())
+    assert r.verdict == GOOD, r.problems
+    assert r.snr_db > 40
+    assert r.sample_rate == 48000 and r.channels == 1
+    assert 3.9 < r.seconds < 4.1
+
+
+def test_noisy_take_needs_redo_and_suggests_cleaning(make_wav):
+    r = check_file(make_wav(noise=0.08))
+    assert r.verdict == REDO
+    assert any("background noise" in p for p in r.problems)
+    assert any("voice clean" in t for t in r.tips)
+
+
+def test_some_noise_is_usable(make_wav):
+    r = check_file(make_wav(noise=0.02))
+    assert r.verdict == USABLE, (r.snr_db, r.problems)
+
+
+def test_clipping_is_caught(make_wav):
+    r = check_file(make_wav(amp=1.6))
+    assert r.verdict == REDO
+    assert any("too loud" in p for p in r.problems)
+
+
+def test_too_quiet_and_too_short(make_wav):
+    quiet = check_file(make_wav("q.wav", amp=0.01, noise=0.00001))
+    assert any("too quiet" in p for p in quiet.problems)
+    short = check_file(make_wav("s.wav", seconds=1.0))
+    assert any("long" in p for p in short.problems)
+
+
+def test_low_sample_rate_is_rejected(make_wav):
+    r = check_file(make_wav(rate=8000))
+    assert r.verdict == REDO
+    assert "44100" in " ".join(r.tips)
+
+
+def test_stereo_and_24_bit_are_read(make_wav):
+    r = check_file(make_wav(width=3, channels=2))
+    assert r.channels == 2 and r.verdict == GOOD, r.problems
+
+
+def test_not_a_wav_explains_how_to_convert(tmp_path):
+    bad = tmp_path / "take.wav"
+    bad.write_bytes(b"not audio")
+    with pytest.raises(AudioError, match="ffmpeg"):
+        check_file(bad)
+
+
+def test_wav_files_lists_a_folder_sorted(make_wav, tmp_path):
+    make_wav("b.wav", seconds=0.1)
+    make_wav("a.wav", seconds=0.1)
+    assert [p.name for p in wav_files(tmp_path)] == ["a.wav", "b.wav"]
+    with pytest.raises(AudioError):
+        wav_files(tmp_path / "missing")
+
+
+def test_report_text_names_the_verdict(make_wav):
+    assert format_report(check_file(make_wav())).startswith("GOOD")
+
+
+def test_works_without_numpy(make_wav, monkeypatch):
+    import sys
+
+    path = make_wav(width=3, channels=2)
+    with_numpy = check_file(path)
+    monkeypatch.setitem(sys.modules, "numpy", None)  # makes `import numpy` fail
+    without = check_file(path)
+    assert without.verdict == with_numpy.verdict
+    assert abs(without.snr_db - with_numpy.snr_db) < 0.5
