@@ -23,6 +23,7 @@ Repository = "https://github.com/Achyut0617/showcase-studio"
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
 fast = ["numpy>=1.26"]               # faster audio checks; everything works without it
+voice-clean = ["deepfilternet>=0.5"] # noise cleaning for voice takes (~1 GB, includes PyTorch)
 
 [project.scripts]
 showcase = "showcase.cli:main"

@@ -1,4 +1,4 @@
-"""`showcase voice new | check` - the command-line side of voice capture."""
+"""`showcase voice new | check | clean` - the command-line side of voice capture."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+from showcase.voice_capture.clean import CleanError, clean_file
 from showcase.voice_capture.quality import REDO, AudioError, check_file, format_report, wav_files
 from showcase.voice_capture.script import CONSENT
 from showcase.voice_capture.session import new_session, save_quality, session_of
@@ -36,6 +37,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     check = vsub.add_parser("check", help="say whether each take is good, usable or a re-take")
     check.add_argument("target", type=Path, help="a .wav file or a folder of them")
 
+    clean = vsub.add_parser("clean", help="remove background noise (needs DeepFilterNet)")
+    clean.add_argument("target", type=Path, help="a .wav file or a folder of them")
+    clean.add_argument("--out", type=Path, help="output folder (default: <session>/clean)")
 
 
 def run(args: argparse.Namespace) -> int:
@@ -50,7 +54,9 @@ def run(args: argparse.Namespace) -> int:
             return 0
         if args.voice_command == "check":
             return _check(args.target)
-    except (AudioError, FileExistsError, ValueError) as exc:
+        if args.voice_command == "clean":
+            return _clean(args.target, args.out)
+    except (AudioError, CleanError, FileExistsError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 2
@@ -72,3 +78,23 @@ def _check(target: Path) -> int:
         print(f"saved: {save_quality(folder, reports)}")
     return 0 if len(keep) == len(reports) else 1
 
+
+def _clean(target: Path, out: Path | None) -> int:
+    files = wav_files(target)
+    if not files:
+        print(f"no .wav files in {target}")
+        return 1
+    folder = session_of(target.resolve())
+    out = out or ((folder / "clean") if folder else target.resolve().parent / "clean")
+    worse = 0
+    for f in files:
+        before = check_file(f)
+        cleaned = clean_file(f, out)
+        after = check_file(cleaned)
+        print(f"{f.name}: SNR {before.snr_db:.0f} -> {after.snr_db:.0f} dB, "
+              f"{before.verdict} -> {after.verdict}  ({cleaned})")
+        worse += after.verdict == REDO
+    if worse:
+        print(f"{worse} take(s) still need a re-take: cleaning can't fix voices over "
+              "voices, strong echo or clipping.")
+    return 1 if worse else 0
