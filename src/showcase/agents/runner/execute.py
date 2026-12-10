@@ -1,0 +1,84 @@
+"""Run one planned step inside the sandbox and record what happened.
+
+Each step is its own `docker run`. The time limit is enforced inside the
+container with coreutils `timeout`, so a project that never exits (a web
+server, say) is stopped there and no orphan container is left behind. Python
+packages go to /work/.pyuser, on the mounted input folder, so what the install
+step put there is still present for the run and test steps.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+from showcase.agents.runner.plan import PlannedStep
+from showcase.agents.runner.sandbox import SandboxLimits, docker_run_args
+
+Runner = Callable[..., subprocess.CompletedProcess]
+
+TIMEOUT_EXIT = 124  # what coreutils `timeout` returns when it stops the command
+TAIL_LINES = 40
+STEP_ENV = {
+    "PYTHONUSERBASE": "/work/.pyuser",
+    "PIP_USER": "1",
+    "PATH": "/work/.pyuser/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "CI": "1",  # many tools skip prompts and spinners when they see this
+}
+
+
+@dataclass
+class StepResult:
+    command: str
+    kind: str
+    status: str  # "ok" | "failed" | "timeout" | "still_running" | "error"
+    exit_code: int | None
+    seconds: float
+    stdout_tail: str
+    stderr_tail: str
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def tail(text: str | bytes | None, lines: int = TAIL_LINES) -> str:
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", errors="replace")
+    return "\n".join((text or "").rstrip().splitlines()[-lines:])
+
+
+def step_args(step: PlannedStep, input_dir: Path, image: str, limits: SandboxLimits,
+              timeout_s: int, repo_dir: str = "repo") -> list[str]:
+    """The docker command for one step. Only install steps may reach the network."""
+    limits = replace(limits, network=limits.network or step.kind == "install")
+    script = f"cd /work/{repo_dir} && {step.command}"
+    command = ["timeout", "--kill-after=5", str(timeout_s), "bash", "-c", script]
+    return docker_run_args(image, input_dir, command, limits, env=STEP_ENV)
+
+
+def run_step(step: PlannedStep, input_dir: Path, image: str,
+             limits: SandboxLimits = SandboxLimits(),  # noqa: B008 - frozen dataclass
+             timeout_s: int = 300, runner: Runner = subprocess.run) -> StepResult:
+    args = step_args(step, input_dir, image, limits, timeout_s)
+    started = time.monotonic()
+    try:
+        done = runner(args, capture_output=True, text=True, timeout=timeout_s + 60)
+    except subprocess.TimeoutExpired as exc:  # backstop: docker itself hung
+        return StepResult(step.command, step.kind, "timeout", None,
+                          round(time.monotonic() - started, 2),
+                          tail(exc.stdout), tail(exc.stderr))
+    except OSError as exc:
+        return StepResult(step.command, step.kind, "error", None, 0.0, "", str(exc))
+    seconds = round(time.monotonic() - started, 2)
+    if done.returncode == 0:
+        status = "ok"
+    elif done.returncode == TIMEOUT_EXIT:
+        # A run step that is still going at the limit is usually a server that started fine.
+        status = "still_running" if step.kind == "run" else "timeout"
+    else:
+        status = "failed"
+    return StepResult(step.command, step.kind, status, done.returncode, seconds,
+                      tail(done.stdout), tail(done.stderr))
