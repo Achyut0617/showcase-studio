@@ -10,6 +10,7 @@ from pathlib import Path
 
 from showcase import __version__
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
+from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
@@ -24,6 +25,9 @@ def _print_status(job: Job, final: str | None = None) -> None:
         error = f"  ({entry['error']})" if entry.get("error") else ""
         took = f"  {entry['seconds']:.1f}s" if "seconds" in entry else ""
         print(f"  {name:<15} {job.status_of(name):<17}{took}{error}")
+    run_line = _run_line(job)
+    if run_line:
+        print(f"run: {run_line}")
     print(f"approval: {_approval_line(job)}")
     upcoming = job.next_stage(STAGE_ORDER)
     print(f"total: {job.total_seconds():.1f}s  next stage: {upcoming or '(none - all done)'}")
@@ -52,9 +56,30 @@ def _status_json(job: Job) -> str:
             "next_stage": job.next_stage(STAGE_ORDER),
             "total_seconds": job.total_seconds(),
             "approval": approval,
+            "run": _run_summary(job),
         },
         indent=2,
     )
+
+
+def _run_summary(job: Job) -> dict | None:
+    """Whether the project really ran, from run_report.json (None before the run stage)."""
+    file = job.path / RUN_REPORT
+    if not file.is_file():
+        return None
+    try:
+        report = json.loads(file.read_text(encoding="utf-8"))
+        return {"simulated": bool(report["simulated"]), "reason": str(report["reason"])}
+    except (ValueError, KeyError, TypeError, OSError):
+        return {"simulated": True, "reason": f"{RUN_REPORT} unreadable"}
+
+
+def _run_line(job: Job) -> str | None:
+    summary = _run_summary(job)
+    if summary is None:
+        return None
+    label = "SIMULATED" if summary["simulated"] else "ran for real"
+    return f"{label} - {summary['reason']}"
 
 
 def _approval_line(job: Job) -> str:

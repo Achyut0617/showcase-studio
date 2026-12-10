@@ -238,3 +238,26 @@ def test_list_shows_time_and_approval(tmp_path, capsys, sample_source):
     capsys.readouterr()
     main(["list", "--jobs-dir", jobs])
     assert capsys.readouterr().out.rstrip().endswith("approved")
+
+
+def test_status_says_whether_the_project_really_ran(tmp_path, capsys, sample_source):
+    import json
+
+    jobs = tmp_path / "jobs"
+    main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "write_docs"])
+    job_dir = next(jobs.iterdir())
+    capsys.readouterr()
+    main(["status", str(job_dir)])
+    assert "run:" not in capsys.readouterr().out  # no report before the run stage
+
+    (job_dir / "run_report.json").write_text(
+        json.dumps({"simulated": True, "reason": "docker is not installed"}))
+    main(["status", str(job_dir)])
+    assert "run: SIMULATED - docker is not installed" in capsys.readouterr().out
+    main(["status", str(job_dir), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["run"] == {"simulated": True, "reason": "docker is not installed"}
+
+    (job_dir / "run_report.json").write_text("{broken")
+    main(["status", str(job_dir), "--json"])
+    assert json.loads(capsys.readouterr().out)["run"]["simulated"] is True
