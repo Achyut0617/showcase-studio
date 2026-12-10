@@ -17,6 +17,7 @@ from pathlib import Path
 INGEST_FILE = "ingest.json"
 CODE_MAP_FILE = "code_map.json"
 BRIEF_FILE = "brief.json"
+RUN_REPORT_FILE = "run_report.json"
 
 
 class DocsError(Exception):
@@ -31,6 +32,7 @@ class Analysis:
     code_map: dict
     brief: dict | None
     repo: Path
+    run_report: dict | None = None  # present once the run stage has tried the project
 
     @property
     def name(self) -> str:
@@ -60,7 +62,9 @@ def load_analysis(job_path: Path) -> Analysis:
     code_map = _read_json(job_path / CODE_MAP_FILE, required=True)
     brief = _read_json(job_path / BRIEF_FILE, required=False)
     repo = job_path / ingest.get("repo_dir", "input/repo")
-    return Analysis(ingest=ingest, code_map=code_map, brief=brief, repo=repo)
+    run_report = _read_json(job_path / RUN_REPORT_FILE, required=False)
+    return Analysis(ingest=ingest, code_map=code_map, brief=brief, repo=repo,
+                    run_report=run_report)
 
 
 def render_tree(paths: list[str], max_depth: int = 3, max_entries: int = 60) -> str:
@@ -269,10 +273,34 @@ def render_setup(analysis: Analysis) -> str:
             out.append("")
             out += [f"- `{n}`" for n in names]
             out.append("")
+    out += _sandbox_check(analysis.run_report)
     if analysis.brief and analysis.brief.get("how_to_run"):
         out += ["", "## Notes from the analysis", ""]
         out += [f"- {s}" for s in analysis.brief["how_to_run"]]
     return "\n".join(out).rstrip() + "\n"
+
+
+_STEP_MARK = {"ok": "worked", "still_running": "started (still running at the time limit)",
+              "failed": "failed", "timeout": "timed out", "skipped": "not tried",
+              "error": "could not be started"}
+
+
+def _sandbox_check(report: dict | None) -> list[str]:
+    """What happened when the steps above were tried in the sandbox, if they were."""
+    if not report:
+        return []
+    out = ["", "## Checked in a sandbox", ""]
+    if report.get("simulated"):
+        out.append(f"**Not verified:** {report.get('reason', 'the project was not run')}. "
+                   "The steps above come from the manifests and have not been run.")
+    else:
+        out.append(f"These steps were run in a locked-down container: {report.get('reason')}.")
+    if report.get("steps"):
+        out.append("")
+        for step in report["steps"]:
+            mark = _STEP_MARK.get(step.get("status"), step.get("status", "?"))
+            out.append(f"- `{step.get('command')}` - {mark}")
+    return out
 
 
 def _first_line(text: str | None) -> str:

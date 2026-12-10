@@ -268,3 +268,28 @@ def test_nested_dockerfile_is_not_a_setup_step(tmp_path):
     a = _analysis_with(tmp_path, {"Dockerfile": "FROM x\n", "sandbox/Dockerfile": "FROM y\n"})
     cmds = [s.command for s in setup_steps(a)]
     assert cmds == ["docker build -t app .", "docker run --rm app"]
+
+
+def test_setup_reports_the_sandbox_check_when_the_project_was_run(tmp_path):
+    from showcase.agents.docs.writer import render_setup
+
+    write_analysis(tmp_path)
+    assert "sandbox" not in render_setup(load_analysis(tmp_path))
+    (tmp_path / "run_report.json").write_text(json.dumps({
+        "simulated": False, "reason": "the project started in the sandbox",
+        "steps": [{"command": "npm install", "status": "ok"},
+                  {"command": "npm start", "status": "still_running"}]}))
+    page = render_setup(load_analysis(tmp_path))
+    assert "## Checked in a sandbox" in page
+    assert "- `npm install` - worked" in page
+    assert "- `npm start` - started" in page
+
+
+def test_setup_warns_when_the_run_was_simulated(tmp_path):
+    from showcase.agents.docs.writer import render_setup
+
+    write_analysis(tmp_path)
+    (tmp_path / "run_report.json").write_text(json.dumps(
+        {"simulated": True, "reason": "not run: docker is not installed", "steps": []}))
+    page = render_setup(load_analysis(tmp_path))
+    assert "**Not verified:** not run: docker is not installed" in page
