@@ -1,4 +1,5 @@
-"""Command line: showcase run | resume | status | approve | reset | list | docs | stages | voice."""
+"""Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
+| voice."""
 
 from __future__ import annotations
 
@@ -11,6 +12,8 @@ from pathlib import Path
 from showcase import __version__
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.runner.stage import RUN_REPORT
+from showcase.core.doctor import report as doctor_report
+from showcase.core.doctor import run_checks
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
@@ -140,6 +143,7 @@ def _parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
     ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     sub.add_parser("stages", help="show the pipeline's stages in order and which are built")
+    sub.add_parser("doctor", help="check what this machine has and what to install")
     for name, help_text in (
         ("resume", "continue a job from its first unfinished stage"),
         ("status", "show each stage's status"),
@@ -174,6 +178,10 @@ def main(argv: list[str] | None = None) -> int:
             _list_jobs(args.jobs_dir)
         elif args.command == "stages":
             _list_stages()
+        elif args.command == "doctor":
+            text, healthy = doctor_report(run_checks())
+            print(text)
+            return 0 if healthy else 1
         elif args.command == "voice":
             return voice.run(args)
         else:

@@ -261,3 +261,15 @@ def test_status_says_whether_the_project_really_ran(tmp_path, capsys, sample_sou
     (job_dir / "run_report.json").write_text("{broken")
     main(["status", str(job_dir), "--json"])
     assert json.loads(capsys.readouterr().out)["run"]["simulated"] is True
+
+
+def test_doctor_exit_code_follows_required_checks(capsys, monkeypatch):
+    from showcase import cli
+    from showcase.core.doctor import Check
+
+    monkeypatch.setattr(cli, "run_checks", lambda: [Check("git", True, "found")])
+    assert main(["doctor"]) == 0
+    assert "[ok      ] git" in capsys.readouterr().out
+    monkeypatch.setattr(cli, "run_checks", lambda: [Check("git", False, "", "install git")])
+    assert main(["doctor"]) == 1
+    assert "fix: install git" in capsys.readouterr().out

@@ -1,11 +1,14 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install test lint fix docker sandbox voice-new voice-check voice-split voice-status voice-export clean
+.PHONY: help install doctor test lint fix docker sandbox voice-new voice-check voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
 
 install:         ## install the app and dev tools into the current Python
 	pip install -e ".[dev,fast]"
+
+doctor:          ## check what this machine has and what is missing
+	showcase doctor
 
 test:            ## run all tests
 	pytest -q
