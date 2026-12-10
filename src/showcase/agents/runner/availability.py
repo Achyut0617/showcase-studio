@@ -1,0 +1,42 @@
+"""Can we run anything for real? Docker installed, its daemon up, the sandbox image built."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
+
+DEFAULT_IMAGE = "showcase-sandbox:base"
+
+
+@dataclass(frozen=True)
+class Readiness:
+    ok: bool
+    reason: str  # why not, or "ready"
+    fix: str = ""  # one command or step that would make it ready
+
+
+def sandbox_ready(image: str = DEFAULT_IMAGE,
+                  which: Callable[[str], str | None] = shutil.which,
+                  runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                  ) -> Readiness:
+    """Check, cheapest first, that a sandboxed run is possible. Never raises."""
+    if not which("docker"):
+        return Readiness(False, "docker is not installed",
+                         "install Docker Desktop (Windows/macOS) or docker.io (Linux)")
+    checks = (
+        (["docker", "info", "--format", "{{.ServerVersion}}"],
+         "the Docker daemon is not running",
+         "start Docker Desktop, or: sudo systemctl start docker"),
+        (["docker", "image", "inspect", image],
+         f"the sandbox image {image} is not built", "make sandbox"),
+    )
+    for args, reason, fix in checks:
+        try:
+            done = runner(args, capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return Readiness(False, reason, fix)
+        if done.returncode != 0:
+            return Readiness(False, reason, fix)
+    return Readiness(True, "ready")
