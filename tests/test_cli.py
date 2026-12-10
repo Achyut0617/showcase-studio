@@ -222,6 +222,7 @@ def test_stages_command_lists_pipeline_in_order(capsys):
     assert [line.split()[1] for line in lines] == list(STAGE_ORDER)
     assert "agent" in lines[0]  # analyze is built
     assert "stub" in lines[1]  # research_style is not yet
+    assert "agent" in lines[STAGE_ORDER.index("run")]  # the runner is built
     assert "gate" in lines[-1]
 
 

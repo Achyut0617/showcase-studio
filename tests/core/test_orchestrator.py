@@ -151,3 +151,21 @@ def test_until_unknown_stage_raises_before_running(tmp_path, make_job):
     with pytest.raises(ValueError, match="unknown stage"):
         run_job(job, default_stages(), until="nope")
     assert job.stages == {}
+
+
+def test_default_pipeline_writes_a_run_report(tmp_path, sample_source):
+    import json
+
+    from showcase.agents.runner.availability import Readiness
+    from showcase.agents.runner.stage import RUN_REPORT, RunStage
+    from showcase.core.job import Job
+    from showcase.core.orchestrator import run_job
+    from showcase.core.stages import default_stages
+
+    stages = [RunStage(ready=lambda _i: Readiness(False, "docker is not installed"))
+              if s.name == "run" else s for s in default_stages()]
+    job = Job.create(sample_source, tmp_path / "jobs")
+    assert run_job(job, stages) == "waiting_approval"
+    assert job.status_of("run") == "done"
+    report = json.loads((job.path / RUN_REPORT).read_text())
+    assert report["simulated"] is True  # the sample has no manifest to run

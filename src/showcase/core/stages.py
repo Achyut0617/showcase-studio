@@ -7,6 +7,7 @@ from typing import Protocol
 
 from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.docs.writer import WriteDocsStage
+from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
 
 STAGE_ORDER: tuple[str, ...] = (
@@ -62,6 +63,7 @@ def default_stages() -> list[Stage]:
     real: dict[str, Stage] = {
         "analyze": AnalyzeStage(),
         "write_docs": WriteDocsStage(),
+        "run": RunStage(),
         "publish": PublishStage("publish"),
     }
     return [real.get(n) or StubStage(n) for n in STAGE_ORDER]
