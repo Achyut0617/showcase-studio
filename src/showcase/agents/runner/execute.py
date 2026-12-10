@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from showcase.agents.runner.plan import PlannedStep
+from showcase.agents.runner.redact import redact
 from showcase.agents.runner.sandbox import SandboxLimits, docker_run_args
 
 Runner = Callable[..., subprocess.CompletedProcess]
@@ -45,9 +46,10 @@ class StepResult:
 
 
 def tail(text: str | bytes | None, lines: int = TAIL_LINES) -> str:
+    """The last ``lines`` lines of a command's output, with secrets masked."""
     if isinstance(text, bytes):
         text = text.decode("utf-8", errors="replace")
-    return "\n".join((text or "").rstrip().splitlines()[-lines:])
+    return redact("\n".join((text or "").rstrip().splitlines()[-lines:]))
 
 
 def step_args(step: PlannedStep, input_dir: Path, image: str, limits: SandboxLimits,
