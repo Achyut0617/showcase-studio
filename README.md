@@ -4,18 +4,19 @@ A hybrid multi-agent system that turns any codebase into a full technical showca
 a deep explanation, documentation, a step-by-step tutorial, and a narrated demo video
 in the author's own (cloned) voice — published only after the author approves it.
 
-> **Status:** Stage 1 — Understand + Write, in progress. The orchestrator, job folder,
-> resumable pipeline, approval gate and Docker sandbox are in place. The `analyze` stage
-> fetches the project and writes `ingest.json` (file tree, languages, manifests, sensitive
-> files) and `code_map.json` (symbols, dependency graph, Python call graph, entry points,
-> hub modules). With an LLM configured it also writes `brief.json` / `brief.md`; until the
-> provider is chosen (decision D-001) that step is skipped. The `write_docs` stage turns
-> that analysis into `docs/README.md`, `SETUP.md`, `ARCHITECTURE.md` and `TUTORIAL.md`:
-> folder tree, Mermaid dependency graph, install/run/test steps that cite their manifest,
-> env var names from `.env.example`, and a guided read of the code in the order it runs.
-> Anything only the LLM brief could say is left as a visible `TODO (author)`. Every other
-> agent is still a stub. **Voice capture** (`showcase voice`) takes a speaker from a reading
-> script with a consent line to a checked, consented dataset ready for the voice clone.
+> **Status:** Stage 1 — Understand + Write, in progress; Stage 2 (Run + Record) started.
+> The orchestrator, job folder, resumable pipeline, approval gate and Docker sandbox are in
+> place. The `analyze` stage fetches the project and writes `ingest.json` (file tree,
+> languages, manifests, sensitive files) and `code_map.json` (symbols, dependency graph,
+> Python call graph, entry points, hub modules). With an LLM configured it also writes
+> `brief.json` / `brief.md`; until the provider is chosen (decision D-001) that step is
+> skipped. The `write_docs` stage turns that analysis into `docs/README.md`, `SETUP.md`,
+> `ARCHITECTURE.md` and `TUTORIAL.md`. Anything only the LLM brief could say is left as a
+> visible `TODO (author)`. The `run` stage tries the install, run and test commands inside
+> the sandbox and writes `run_report.json`; when it cannot run the project it says
+> `simulated: true` and why. Every other agent is still a stub. **Voice capture**
+> (`showcase voice`) takes a speaker from a reading script with a consent line to a checked,
+> consented dataset ready for the voice clone.
 
 ## Folder structure
 
@@ -27,7 +28,7 @@ showcase-studio/
 │   ├── agents/             one folder per pipeline agent
 │   │   ├── analyzer/       stage `analyze`: file tree, code map, brief
 │   │   ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
-│   │   └── runner/         stage `run`: the locked-down Docker sandbox
+│   │   └── runner/         stage `run`: plan, sandboxed run, run_report.json
 │   └── voice_capture/      record clean voice samples: script, quality check, noise cleaning
 ├── tests/                  same folders as src/showcase, one test file per module
 ├── sandbox/Dockerfile      image that untrusted projects run inside
@@ -70,6 +71,7 @@ showcase resume jobs/nearbyconnect-<timestamp>              # finishes publish
 showcase docs jobs/nearbyconnect-<timestamp>                # re-write the docs pages only
 showcase list                                               # every job, where it stopped, time, approval
 showcase stages                                             # pipeline order; which agents are built
+showcase doctor                                             # what is installed, what is missing
 showcase --version
 ```
 
@@ -95,6 +97,31 @@ stage names explicitly are passed in, and `/tmp` is a size-limited tmpfs, 512m b
 
 ```bash
 docker build -t showcase-sandbox:base sandbox/
+```
+
+## The run stage
+
+`run` tries the project for real, using only commands a manifest gives (`package.json`,
+`pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml` ...): up to two install steps,
+then one run step, then one test step. Each step is its own sandboxed container:
+
+- install steps may use the network to download packages; run and test steps never can;
+- each step has a time limit (`SHOWCASE_RUN_TIMEOUT`, 300 s); a run step still going at
+  the limit counts as **started**, since most servers never exit;
+- a failed install stops the rest; Docker and board-flashing commands are listed as
+  "not tried" with the reason;
+- keys, tokens and passwords in the output are replaced with `[REDACTED]` before saving.
+
+`run_report.json` records every step and a verdict. `simulated: true` means the demo
+cannot show real output (no Docker, no image, nothing to run, or it failed); `showcase
+status` prints this on a `run:` line and later stages must label it on screen. Run
+`showcase docs <job>` after `run` and `SETUP.md` gains a "Checked in a sandbox" section.
+
+```bash
+make sandbox                                                 # build the image once
+showcase run <repo> --until run
+cat jobs/<job>/logs/run.log                                  # [ok] / [failed] per step
+showcase reset jobs/<job> --from run                         # try again after a fix
 ```
 
 ## Run it with Docker (no Python needed)
