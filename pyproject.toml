@@ -19,6 +19,9 @@ dependencies = []
 
 [project.urls]
 Repository = "https://github.com/Achyut0617/showcase-studio"
+Changelog = "https://github.com/Achyut0617/showcase-studio/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Achyut0617/showcase-studio/issues"
+"Voice guide" = "https://github.com/Achyut0617/showcase-studio/blob/main/docs/voice-recording-guide.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
