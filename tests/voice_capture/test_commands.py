@@ -127,3 +127,24 @@ def test_clean_file_reports_when_nothing_was_written(tmp_path, monkeypatch):
 
     with pytest.raises(clean_mod.CleanError, match="wrote no file"):
         clean_mod.clean_file(src, tmp_path / "clean", runner=lambda cmd, **kw: Done())
+
+
+def test_voice_check_redo_only_lists_just_the_retakes(tmp_path, capsys):
+    from tests.voice_capture.conftest import write_wav
+
+    write_wav(tmp_path / "good.wav")
+    write_wav(tmp_path / "noisy.wav", noise=0.08)
+    assert main(["voice", "check", str(tmp_path), "--redo-only"]) == 1
+    out = capsys.readouterr().out
+    assert "noisy.wav" in out and "good.wav" not in out
+    assert "1/2 takes usable" in out
+
+
+def test_voice_check_redo_only_json_keeps_full_totals(tmp_path, capsys):
+    from tests.voice_capture.conftest import write_wav
+
+    write_wav(tmp_path / "good.wav")
+    write_wav(tmp_path / "noisy.wav", noise=0.08)
+    main(["voice", "check", str(tmp_path), "--redo-only", "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["total"] == 2 and [t["verdict"] for t in data["takes"]] == ["redo"]

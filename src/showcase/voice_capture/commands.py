@@ -56,6 +56,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     check.add_argument("target", type=Path,
                        help="a recording (.wav, .m4a, .mp3, .opus ...) or a folder of them")
     check.add_argument("--json", action="store_true", help="print the results as JSON")
+    check.add_argument("--redo-only", action="store_true",
+                       help="list only the takes that need a re-take (totals still cover all)")
 
     split = vsub.add_parser("split", help="cut long takes into 3-15 s clips at natural pauses")
     split.add_argument("target", type=Path, help="a recording or a folder of them")
@@ -97,7 +99,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"  4. confirm consent: showcase voice consent {folder / 'takes'}/<first take>")
             return 0
         if args.voice_command == "check":
-            return _check(args.target, as_json=args.json)
+            return _check(args.target, as_json=args.json, redo_only=args.redo_only)
         if args.voice_command == "split":
             return _split(args.target, args.out, args.min, args.max, args.pause)
         if args.voice_command == "export":
@@ -130,7 +132,7 @@ def run(args: argparse.Namespace) -> int:
     return 2
 
 
-def _check(target: Path, as_json: bool = False) -> int:
+def _check(target: Path, as_json: bool = False, redo_only: bool = False) -> int:
     files = audio_files(target)
     if not files:
         print(json.dumps({"takes": []}) if as_json else
@@ -138,6 +140,7 @@ def _check(target: Path, as_json: bool = False) -> int:
         return 1
     reports = [check_file(f) for f in files]
     counts = summarize(reports)
+    shown = [r for r in reports if r.verdict == REDO] if redo_only else reports
     usable, minutes = counts["good"] + counts["usable"], counts["usable_minutes"]
     folder = session_of(target.resolve())
     saved = save_quality(folder, reports) if folder else None
@@ -145,9 +148,9 @@ def _check(target: Path, as_json: bool = False) -> int:
         print(json.dumps({"usable": usable, "total": len(reports),
                           "usable_minutes": minutes, "verdicts": counts,
                           "saved": str(saved) if saved else None,
-                          "takes": [r.to_dict() for r in reports]}, indent=2))
+                          "takes": [r.to_dict() for r in shown]}, indent=2))
     else:
-        for report in reports:
+        for report in shown:
             print(format_report(report))
         print(f"\n{usable}/{len(reports)} takes usable, {minutes:.1f} minutes of speech "
               f"({counts['good']} good, {counts['usable']} usable, {counts['redo']} redo)")
