@@ -152,18 +152,18 @@ showcase voice split   voice-samples/achyut-yesare-<date>-part1/takes   # 3-15 s
 showcase voice status                                  # [#######-----] 18.2 / 30 min usable
 showcase voice new --name "Achyut Yesare" --part 2
 # 5. the dataset for the cloning tool (consented sessions only)
-showcase voice export --out voice-dataset              # wavs/ + manifest.csv
+showcase voice export --out voice-dataset              # wavs/ + manifest.csv + dataset.json
 ```
 
 | Command | What it does |
 | --- | --- |
 | `voice new` | Reading script: consent first, then narration, technical words, numbers, moods and "just talk" prompts. `--lang hi` / `--lang mr` for Hindi or Marathi, `--part N` for new lines. |
-| `voice check` | Rates each take and says why: noise, 50/60 Hz hum, clipping, too quiet, DC offset, too short, low sample rate. `--json` for scripts. |
+| `voice check` | Rates each take and says why: noise, 50/60 Hz hum, clipping, too quiet, DC offset, too short, low sample rate; totals per verdict. `--redo-only` lists just the re-takes, `--json` for scripts. |
 | `voice consent` | Marks the take holding the consent line; stores its SHA-256 so it can't be swapped. |
 | `voice clean` | DeepFilterNet noise removal, then re-checks (`pip install -e .[voice-clean]`, about 1 GB). Voices over voices, echo and clipping still need a re-take. |
-| `voice split` | Cuts takes at natural pauses into clips of `--min` 3 to `--max` 15 seconds. |
+| `voice split` | Cuts takes at natural pauses into clips of `--min` 3 to `--max` 15 seconds; `--pause` sets the shortest gap it cuts at (0.25 s). |
 | `voice status` | Usable minutes per speaker against the 30-minute goal, and the next step. |
-| `voice export` | Copies usable clips into one folder with `manifest.csv`. Sessions without confirmed consent are skipped. |
+| `voice export` | Copies usable clips into one folder with `manifest.csv` and a `dataset.json` summary (minutes per speaker, what was left out). Sessions without confirmed consent are skipped. |
 
 - Phone formats need `ffmpeg` (Windows: `winget install Gyan.FFmpeg`).
 - "Just talk" lines have no text to read, so people who find reading hard can still record.
