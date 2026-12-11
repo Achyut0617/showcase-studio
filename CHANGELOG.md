@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Voice capture
+- `voice check` shows how many takes are good, usable and redo (`verdicts` in `--json`),
+  and `--redo-only` lists just the takes to record again.
+- `voice check` tips to split takes longer than 30 s into clips.
+- `voice split --pause` sets the shortest silence it cuts at; a pause of 0 or longer
+  than `--min` is refused.
+- `voice clean` says clearly when a take is missing or is not a WAV.
+- `voice export` writes `dataset.json` (clips, minutes per speaker, what was left out)
+  and prints the minutes per speaker.
+- `make voice-consent` and `make voice-clean`.
+- Recording guide: what to do for each reason `voice check` gives for a re-take.
+
 ## 0.1.0 — 2026-12-10
 
 First version that goes past the stubs: it analyses a project, writes its docs,
