@@ -84,6 +84,8 @@ def split_take(path: Path, out_dir: Path, min_s: float = 3.0, max_s: float = 15.
                min_pause: float = 0.25) -> list[Path]:
     if not 0 < min_s < max_s:
         raise ValueError("need 0 < --min < --max")
+    if not 0 < min_pause < min_s:
+        raise ValueError("the pause to cut at must be longer than 0 s and shorter than --min")
     samples, rate, _ = load(path)
     n = max(1, int(rate * FRAME_SECONDS))
     written = []

@@ -51,3 +51,10 @@ def test_cli_split_writes_into_the_session(tmp_path, capsys):
     assert main(["voice", "split", str(folder / "takes")]) == 0
     assert "clips in" in capsys.readouterr().out
     assert len(list((folder / "clips").glob("t1-*.wav"))) >= 2
+
+
+@pytest.mark.parametrize("pause", [0, -0.1, 3.0, 5.0])
+def test_pause_must_be_positive_and_shorter_than_the_shortest_clip(tmp_path, pause):
+    take = write_wav(tmp_path / "t.wav", seconds=10)
+    with pytest.raises(ValueError, match="pause"):
+        split_take(take, tmp_path / "clips", min_s=3.0, max_s=15.0, min_pause=pause)
