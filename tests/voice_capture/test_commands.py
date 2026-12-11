@@ -87,3 +87,17 @@ def test_voice_check_json(tmp_path, capsys):
     assert data["usable"] == data["total"] == 1
     assert data["takes"][0]["verdict"] == "good" and data["saved"] is None
     assert data["verdicts"]["good"] == 1 and data["verdicts"]["redo"] == 0
+
+
+def test_clean_file_refuses_a_missing_recording(tmp_path, monkeypatch):
+    monkeypatch.setattr(clean_mod, "find_deepfilter", lambda: "deepFilter")
+    with pytest.raises(clean_mod.CleanError, match="no such recording"):
+        clean_mod.clean_file(tmp_path / "gone.wav", tmp_path / "clean")
+
+
+def test_clean_file_refuses_a_phone_format_it_cannot_read(tmp_path, monkeypatch):
+    take = tmp_path / "take.m4a"
+    take.write_bytes(b"not really audio")
+    monkeypatch.setattr(clean_mod, "find_deepfilter", lambda: "deepFilter")
+    with pytest.raises(clean_mod.CleanError, match="WAV only"):
+        clean_mod.clean_file(take, tmp_path / "clean")

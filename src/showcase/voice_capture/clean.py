@@ -30,6 +30,12 @@ def find_deepfilter() -> str | None:
 
 def clean_file(source: Path, out_dir: Path, runner=subprocess.run) -> Path:
     """Write a cleaned copy of ``source`` into ``out_dir`` and return its path."""
+    source = Path(source)
+    if not source.is_file():
+        raise CleanError(f"{source}: no such recording")
+    if source.suffix.lower() != ".wav":
+        raise CleanError(f"{source.name}: DeepFilterNet reads WAV only; convert it first "
+                         f"(ffmpeg -i {source.name} {source.stem}.wav)")
     exe = find_deepfilter()
     if exe is None:
         raise CleanError(INSTALL_HINT)
