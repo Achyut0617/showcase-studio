@@ -101,3 +101,29 @@ def test_clean_file_refuses_a_phone_format_it_cannot_read(tmp_path, monkeypatch)
     monkeypatch.setattr(clean_mod, "find_deepfilter", lambda: "deepFilter")
     with pytest.raises(clean_mod.CleanError, match="WAV only"):
         clean_mod.clean_file(take, tmp_path / "clean")
+
+
+def test_clean_file_reports_a_deepfilternet_failure(tmp_path, monkeypatch):
+    from tests.voice_capture.conftest import write_wav
+
+    src = write_wav(tmp_path / "take.wav")
+    monkeypatch.setattr(clean_mod, "find_deepfilter", lambda: "deepFilter")
+
+    class Failed:
+        returncode, stderr = 1, "model download failed\n"
+
+    with pytest.raises(clean_mod.CleanError, match="model download failed"):
+        clean_mod.clean_file(src, tmp_path / "clean", runner=lambda cmd, **kw: Failed())
+
+
+def test_clean_file_reports_when_nothing_was_written(tmp_path, monkeypatch):
+    from tests.voice_capture.conftest import write_wav
+
+    src = write_wav(tmp_path / "take.wav")
+    monkeypatch.setattr(clean_mod, "find_deepfilter", lambda: "deepFilter")
+
+    class Done:
+        returncode, stderr = 0, ""
+
+    with pytest.raises(clean_mod.CleanError, match="wrote no file"):
+        clean_mod.clean_file(src, tmp_path / "clean", runner=lambda cmd, **kw: Done())
