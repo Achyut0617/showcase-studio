@@ -314,3 +314,12 @@ def format_report(report: QualityReport) -> str:
     lines += [f"       - {p}" for p in report.problems]
     lines += [f"       tip: {t}" for t in report.tips]
     return "\n".join(lines)
+
+
+def summarize(reports: list[QualityReport]) -> dict:
+    """How many takes are good, usable or need a re-take, and the minutes worth keeping."""
+    counts = {GOOD: 0, USABLE: 0, REDO: 0}
+    for report in reports:
+        counts[report.verdict] = counts.get(report.verdict, 0) + 1
+    keep = sum(r.seconds for r in reports if r.verdict != REDO)
+    return {**counts, "total": len(reports), "usable_minutes": round(keep / 60, 2)}

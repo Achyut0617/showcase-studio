@@ -171,3 +171,22 @@ def test_real_ffmpeg_round_trip(make_wav, tmp_path):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(wav), str(mp3)], check=True)
     r = check_file(mp3)
     assert r.verdict in (GOOD, "usable") and 3.9 < r.seconds < 4.2
+
+
+def test_summarize_counts_each_verdict_and_usable_minutes():
+    from showcase.voice_capture.quality import QualityReport, summarize
+
+    def rep(verdict, seconds):
+        return QualityReport(file="t.wav", seconds=seconds, sample_rate=48000, channels=1,
+                             peak_db=-6, speech_db=-20, noise_db=-60, snr_db=40,
+                             clipped_percent=0, speech_percent=70, verdict=verdict)
+
+    s = summarize([rep("good", 60), rep("usable", 30), rep("redo", 90)])
+    assert s == {"good": 1, "usable": 1, "redo": 1, "total": 3, "usable_minutes": 1.5}
+
+
+def test_summarize_of_nothing_is_all_zero():
+    from showcase.voice_capture.quality import summarize
+
+    assert summarize([]) == {"good": 0, "usable": 0, "redo": 0, "total": 0,
+                             "usable_minutes": 0.0}
