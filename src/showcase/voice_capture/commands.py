@@ -61,6 +61,9 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     split.add_argument("target", type=Path, help="a recording or a folder of them")
     split.add_argument("--min", type=float, default=3.0, help="shortest clip in seconds (3)")
     split.add_argument("--max", type=float, default=15.0, help="longest clip in seconds (15)")
+    split.add_argument("--pause", type=float, default=0.25,
+                       help="shortest silence to cut at, in seconds (0.25); raise it for "
+                            "slow speakers or noisy rooms where short gaps are not real pauses")
     split.add_argument("--out", type=Path, help="output folder (default: <session>/clips)")
 
     export = vsub.add_parser("export", help="collect usable clips (consented sessions only)")
@@ -96,7 +99,7 @@ def run(args: argparse.Namespace) -> int:
         if args.voice_command == "check":
             return _check(args.target, as_json=args.json)
         if args.voice_command == "split":
-            return _split(args.target, args.out, args.min, args.max)
+            return _split(args.target, args.out, args.min, args.max, args.pause)
         if args.voice_command == "export":
             res = export_dataset(args.dir, args.out, args.speaker)
             print(f"{res.clips} clips, {res.seconds / 60:.1f} minutes -> {args.out}")
@@ -177,7 +180,8 @@ def _clean(target: Path, out: Path | None) -> int:
     return 1 if worse else 0
 
 
-def _split(target: Path, out: Path | None, min_s: float, max_s: float) -> int:
+def _split(target: Path, out: Path | None, min_s: float, max_s: float,
+           pause: float = 0.25) -> int:
     files = audio_files(target)
     if not files:
         print(f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
@@ -186,7 +190,7 @@ def _split(target: Path, out: Path | None, min_s: float, max_s: float) -> int:
     out = out or ((folder / "clips") if folder else target.resolve().parent / "clips")
     total = 0
     for f in files:
-        clips = split_take(f, out, min_s, max_s)
+        clips = split_take(f, out, min_s, max_s, min_pause=pause)
         lengths = [clip_seconds(c) for c in clips]
         total += len(clips)
         shortest = f"{min(lengths):.1f}-{max(lengths):.1f} s" if lengths else "no speech found"

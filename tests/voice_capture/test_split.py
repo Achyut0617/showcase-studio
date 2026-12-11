@@ -58,3 +58,18 @@ def test_pause_must_be_positive_and_shorter_than_the_shortest_clip(tmp_path, pau
     take = write_wav(tmp_path / "t.wav", seconds=10)
     with pytest.raises(ValueError, match="pause"):
         split_take(take, tmp_path / "clips", min_s=3.0, max_s=15.0, min_pause=pause)
+
+
+def test_cli_split_pause_option_skips_gaps_shorter_than_it(tmp_path, capsys):
+    take = write_wav(tmp_path / "takes" / "t1.wav", seconds=20, speech_share=0.6)  # 0.4 s gaps
+    assert main(["voice", "split", str(take), "--out", str(tmp_path / "a")]) == 0
+    assert main(["voice", "split", str(take), "--pause", "0.6",
+                 "--out", str(tmp_path / "b")]) == 0
+    default, strict = (len(list((tmp_path / d).glob("*.wav"))) for d in ("a", "b"))
+    assert strict < default
+
+
+def test_cli_split_bad_pause_is_an_error(tmp_path, capsys):
+    take = write_wav(tmp_path / "t1.wav", seconds=10)
+    assert main(["voice", "split", str(take), "--pause", "5"]) == 2
+    assert "pause" in capsys.readouterr().err
