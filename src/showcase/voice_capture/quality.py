@@ -20,6 +20,7 @@ from pathlib import Path
 FRAME_SECONDS = 0.02
 CLIP_LEVEL = 0.99  # samples at or above this fraction of full scale count as clipped
 DC_LIMIT = 0.02  # an average this far from zero wastes headroom and clicks at cuts
+SPLIT_AFTER_SECONDS = 30.0  # cloning tools train on clips of about 3-15 s
 
 GOOD, USABLE, REDO = "good", "usable", "redo"
 
@@ -254,6 +255,9 @@ def judge(report: QualityReport) -> QualityReport:
         warn.append(f"DC offset of {report.dc_offset:+.3f}: the wave is shifted off centre")
         tips.append("Usually a cheap mic or sound card. In Audacity: Effect > Normalize with "
                     "'Remove DC offset' ticked; try another mic or USB port if it comes back.")
+    if report.seconds > SPLIT_AFTER_SECONDS and not redo:
+        tips.append(f"This take is {report.seconds:.0f} s long; run `showcase voice split` to "
+                    "cut it into 3-15 s clips before exporting.")
     if report.speech_percent < 30 and report.seconds >= 3:
         warn.append(f"mostly silence: speech fills only {report.speech_percent:.0f}% of the take")
     report.problems = redo + warn

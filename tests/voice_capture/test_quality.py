@@ -190,3 +190,14 @@ def test_summarize_of_nothing_is_all_zero():
 
     assert summarize([]) == {"good": 0, "usable": 0, "redo": 0, "total": 0,
                              "usable_minutes": 0.0}
+
+
+def test_long_take_gets_a_tip_to_split_it(make_wav):
+    r = check_file(make_wav(seconds=35))
+    assert r.verdict != "redo"
+    assert any("voice split" in t for t in r.tips)
+
+
+def test_short_take_gets_no_split_tip(make_wav):
+    r = check_file(make_wav(seconds=5))
+    assert not any("voice split" in t for t in r.tips)
