@@ -88,6 +88,20 @@ voice-samples/
 `voice-samples/` is in `.gitignore`: **your voice never goes to GitHub.** Keep a
 private backup (an external drive or private cloud folder).
 
+## When `voice check` says redo
+
+| What it says | What to do |
+|---|---|
+| too much background noise | `showcase voice clean <take>`; if it is still redo, record at a quieter time (late night, early morning) or in a smaller room with soft things around (a wardrobe of clothes works) |
+| too loud (clipping) | hold the phone a little further away or lower the input level; cleaning cannot repair clipped sound |
+| too quiet | move to one hand-span from the mic, or raise the input level |
+| sample rate too low | set the recorder app to "high quality", 44100 or 48000 Hz |
+| only a few seconds long | read at least one full line per take; 1-2 minutes is ideal |
+| electrical hum | unplug the charger, move away from fans and tube lights, or run `voice clean` |
+| a long take (tip only) | `showcase voice split <takes>` cuts it into 3-15 s clips; use `--pause 0.4` if it cuts at tiny gaps |
+
+`showcase voice check <takes> --redo-only` lists just the takes to record again.
+
 ## Checklist
 
 - [ ] Quiet room, fan/AC off
