@@ -17,6 +17,7 @@ from showcase.voice_capture.quality import (
     audio_files,
     check_file,
     format_report,
+    summarize,
     to_wav,
 )
 from showcase.voice_capture.script import CONSENT
@@ -133,22 +134,23 @@ def _check(target: Path, as_json: bool = False) -> int:
               f"no recordings (.wav, .m4a, .mp3 ...) in {target}")
         return 1
     reports = [check_file(f) for f in files]
-    keep = [r for r in reports if r.verdict != REDO]
-    minutes = sum(r.seconds for r in keep) / 60
+    counts = summarize(reports)
+    usable, minutes = counts["good"] + counts["usable"], counts["usable_minutes"]
     folder = session_of(target.resolve())
     saved = save_quality(folder, reports) if folder else None
     if as_json:
-        print(json.dumps({"usable": len(keep), "total": len(reports),
-                          "usable_minutes": round(minutes, 2),
+        print(json.dumps({"usable": usable, "total": len(reports),
+                          "usable_minutes": minutes, "verdicts": counts,
                           "saved": str(saved) if saved else None,
                           "takes": [r.to_dict() for r in reports]}, indent=2))
     else:
         for report in reports:
             print(format_report(report))
-        print(f"\n{len(keep)}/{len(reports)} takes usable, {minutes:.1f} minutes of speech")
+        print(f"\n{usable}/{len(reports)} takes usable, {minutes:.1f} minutes of speech "
+              f"({counts['good']} good, {counts['usable']} usable, {counts['redo']} redo)")
         if saved:
             print(f"saved: {saved}")
-    return 0 if len(keep) == len(reports) else 1
+    return 0 if usable == len(reports) else 1
 
 
 def _clean(target: Path, out: Path | None) -> int:

@@ -37,6 +37,7 @@ def test_voice_check_saves_quality_into_the_session(tmp_path, capsys):
     out = capsys.readouterr().out
     assert rc == 1  # one take needs redoing
     assert "1/2 takes usable" in out
+    assert "(1 good, 0 usable, 1 redo)" in out
     saved = json.loads((folder / "quality.json").read_text())
     assert [t["verdict"] for t in saved["takes"]] == ["good", "redo"]
 
@@ -85,3 +86,4 @@ def test_voice_check_json(tmp_path, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["usable"] == data["total"] == 1
     assert data["takes"][0]["verdict"] == "good" and data["saved"] is None
+    assert data["verdicts"]["good"] == 1 and data["verdicts"]["redo"] == 0
