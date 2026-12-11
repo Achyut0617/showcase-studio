@@ -105,6 +105,9 @@ def run(args: argparse.Namespace) -> int:
         if args.voice_command == "export":
             res = export_dataset(args.dir, args.out, args.speaker)
             print(f"{res.clips} clips, {res.seconds / 60:.1f} minutes -> {args.out}")
+            summary = json.loads((args.out / "dataset.json").read_text(encoding="utf-8"))
+            for name, minutes in summary["speakers"].items():
+                print(f"  {name}: {minutes:.1f} minutes")
             for name in res.skipped_sessions:
                 print(f"  skipped {name}: consent not confirmed (showcase voice consent <take>)")
             for name in res.rejected:

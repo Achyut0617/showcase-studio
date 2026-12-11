@@ -56,3 +56,11 @@ def test_export_writes_a_dataset_summary(tmp_path):
     assert set(summary["speakers"]) == {"Achyut"} and summary["speakers"]["Achyut"] > 0
     assert summary["skipped_sessions"] == ["other-20261210-part1"]
     assert summary["rejected"] == ["achyut-20261209-part1/noisy.wav"]
+
+
+def test_cli_export_prints_minutes_per_speaker(tmp_path, capsys):
+    ok = _session(tmp_path / "vs", "Achyut", 9)
+    confirm_consent(ok, ok / "takes" / "t1.wav")
+    rc = main(["voice", "export", "--dir", str(tmp_path / "vs"), "--out", str(tmp_path / "ds")])
+    assert rc == 0
+    assert "  Achyut: 0.1 minutes" in capsys.readouterr().out
