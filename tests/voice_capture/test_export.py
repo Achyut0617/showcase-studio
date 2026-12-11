@@ -42,3 +42,17 @@ def test_cli_export_reports_what_was_left_out(tmp_path, capsys):
     rc = main(["voice", "export", "--dir", str(tmp_path / "vs"), "--out", str(tmp_path / "ds")])
     out = capsys.readouterr().out
     assert rc == 1 and "0 clips" in out and "consent not confirmed" in out
+
+
+def test_export_writes_a_dataset_summary(tmp_path):
+    import json
+
+    ok = _session(tmp_path / "vs", "Achyut", 9)
+    _session(tmp_path / "vs", "Other", 10)
+    confirm_consent(ok, ok / "takes" / "t1.wav")
+    export_dataset(tmp_path / "vs", tmp_path / "ds")
+    summary = json.loads((tmp_path / "ds" / "dataset.json").read_text(encoding="utf-8"))
+    assert summary["clips"] == 1
+    assert set(summary["speakers"]) == {"Achyut"} and summary["speakers"]["Achyut"] > 0
+    assert summary["skipped_sessions"] == ["other-20261210-part1"]
+    assert summary["rejected"] == ["achyut-20261209-part1/noisy.wav"]

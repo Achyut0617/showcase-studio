@@ -5,11 +5,13 @@ model can only be built from recordings of someone who agreed to it on tape.
 
     <out>/wavs/<session>__<clip>.wav
     <out>/manifest.csv   file, seconds, snr_db, verdict, speaker, session, consent_sha256
+    <out>/dataset.json   totals: clips, minutes, minutes per speaker, sessions left out
 """
 
 from __future__ import annotations
 
 import csv
+import json
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -74,4 +76,16 @@ def export_dataset(root: Path, out: Path, speaker: str | None = None) -> ExportR
                                                 "speaker", "session", "consent_sha256"])
         writer.writeheader()
         writer.writerows(rows)
+    per_speaker: dict[str, float] = {}
+    for row in rows:
+        per_speaker[row["speaker"]] = per_speaker.get(row["speaker"], 0.0) + row["seconds"]
+    summary = {
+        "clips": result.clips,
+        "minutes": round(result.seconds / 60, 2),
+        "speakers": {name: round(sec / 60, 2) for name, sec in sorted(per_speaker.items())},
+        "skipped_sessions": result.skipped_sessions,
+        "rejected": result.rejected,
+    }
+    (Path(out) / "dataset.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False)
+                                           + "\n", encoding="utf-8")
     return result
