@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor test lint fix docker sandbox voice-new voice-check voice-split voice-status voice-export clean
+.PHONY: help install doctor test lint fix docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -31,6 +31,12 @@ voice-new:       ## start a voice session: make voice-new NAME="Your Name" PROJE
 
 voice-check:     ## check every take: make voice-check DIR=voice-samples/<session>/takes
 	showcase voice check "$(DIR)"
+
+voice-consent:   ## confirm the consent take: make voice-consent TAKE=voice-samples/<session>/takes/<first take>
+	showcase voice consent "$(TAKE)"
+
+voice-clean:     ## remove background noise (needs DeepFilterNet): make voice-clean DIR=voice-samples/<session>/takes
+	showcase voice clean "$(DIR)"
 
 voice-split:     ## cut takes into 3-15 s clips: make voice-split DIR=voice-samples/<session>/takes
 	showcase voice split "$(DIR)"
