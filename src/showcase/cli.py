@@ -96,8 +96,32 @@ def _approval_line(job: Job) -> str:
         return f"approved ({APPROVAL_FILE} unreadable)"
 
 
+def _job_files(jobs_dir: Path) -> list[Path]:
+    return sorted(Path(jobs_dir).glob("*/job.json")) if Path(jobs_dir).is_dir() else []
+
+
+def _list_json(jobs_dir: Path) -> str:
+    """Every job as JSON: where it stopped, time spent, approval. Unreadable ones say so."""
+    out = []
+    for file in _job_files(jobs_dir):
+        try:
+            job = Job.load(file.parent)
+        except JobError as exc:
+            out.append({"job": str(file.parent), "error": str(exc)})
+            continue
+        out.append({
+            "job": str(job.path),
+            "project": job.project_name,
+            "created_at": job.created_at,
+            "next_stage": job.next_stage(STAGE_ORDER),
+            "total_seconds": job.total_seconds(),
+            "approved": (job.path / "publish" / APPROVAL_FILE).is_file(),
+        })
+    return json.dumps(out, indent=2)
+
+
 def _list_jobs(jobs_dir: Path) -> None:
-    dirs = sorted(p for p in Path(jobs_dir).glob("*/job.json")) if Path(jobs_dir).is_dir() else []
+    dirs = _job_files(jobs_dir)
     if not dirs:
         print(f"no jobs in {jobs_dir}")
         return
@@ -142,6 +166,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
     ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
+    ls.add_argument("--json", action="store_true", help="print the jobs as a JSON list")
     sub.add_parser("stages", help="show the pipeline's stages in order and which are built")
     sub.add_parser("doctor", help="check what this machine has and what to install")
     for name, help_text in (
@@ -175,7 +200,10 @@ def main(argv: list[str] | None = None) -> int:
             final = run_job(job, default_stages(), until=args.until)
             _print_status(job, final)
         elif args.command == "list":
-            _list_jobs(args.jobs_dir)
+            if args.json:
+                print(_list_json(args.jobs_dir))
+            else:
+                _list_jobs(args.jobs_dir)
         elif args.command == "stages":
             _list_stages()
         elif args.command == "doctor":

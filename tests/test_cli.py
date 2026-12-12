@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from showcase import __version__
@@ -90,6 +92,25 @@ def test_list_shows_where_each_job_stopped(tmp_path, capsys, sample_source):
     assert main(["list", "--jobs-dir", jobs]) == 0
     out = capsys.readouterr().out
     assert "nearbyconnect-" in out and "publish: waiting_approval" in out
+
+
+def test_list_json(tmp_path, capsys, sample_source):
+    jobs = tmp_path / "jobs"
+    main(["run", sample_source, "--jobs-dir", str(jobs)])
+    (jobs / "broken").mkdir()
+    (jobs / "broken" / "job.json").write_text("{not json")
+    capsys.readouterr()
+    assert main(["list", "--jobs-dir", str(jobs), "--json"]) == 0
+    entries = json.loads(capsys.readouterr().out)
+    good = next(e for e in entries if "error" not in e)
+    assert good["project"] == "nearbyconnect"
+    assert good["next_stage"] == "publish" and good["approved"] is False
+    assert any(e["job"].endswith("broken") and "error" in e for e in entries)
+
+
+def test_list_json_with_no_jobs_is_an_empty_list(tmp_path, capsys):
+    assert main(["list", "--jobs-dir", str(tmp_path / "none"), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
 
 
 def test_list_empty_dir(tmp_path, capsys):
