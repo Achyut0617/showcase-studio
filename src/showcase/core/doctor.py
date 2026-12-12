@@ -6,7 +6,7 @@ import importlib.util
 import shutil
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from showcase.agents.runner.availability import DEFAULT_IMAGE, Readiness, sandbox_ready
 
@@ -68,3 +68,12 @@ def report(checks: list[Check]) -> tuple[str, bool]:
     else:
         lines.append("something required is missing - see the fixes above")
     return "\n".join(lines), healthy
+
+
+def report_json(checks: list[Check]) -> tuple[dict, bool]:
+    """The same report as a dict: each check with its label, and the overall verdict."""
+    healthy = all(c.ok for c in checks if c.required)
+    return {
+        "healthy": healthy,
+        "checks": [{**asdict(c), "label": c.label} for c in checks],
+    }, healthy

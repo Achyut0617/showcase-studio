@@ -294,3 +294,20 @@ def test_doctor_exit_code_follows_required_checks(capsys, monkeypatch):
     monkeypatch.setattr(cli, "run_checks", lambda: [Check("git", False, "", "install git")])
     assert main(["doctor"]) == 1
     assert "fix: install git" in capsys.readouterr().out
+
+
+def test_doctor_json(capsys, monkeypatch):
+    from showcase import cli
+    from showcase.core.doctor import Check
+
+    checks = [Check("git", True, "found"),
+              Check("ffmpeg", False, "reads phone audio", "install ffmpeg", required=False)]
+    monkeypatch.setattr(cli, "run_checks", lambda: checks)
+    assert main(["doctor", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["healthy"] is True
+    ffmpeg = data["checks"][1]
+    assert ffmpeg["label"] == "optional" and ffmpeg["fix"] == "install ffmpeg"
+    monkeypatch.setattr(cli, "run_checks", lambda: [Check("git", False, "", "install git")])
+    assert main(["doctor", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["healthy"] is False
