@@ -13,6 +13,8 @@ from showcase.agents.runner.redact import MASK, redact
     "sk-" + "x" * 40,
     "AKIA" + "ABCDEFGHIJKLMNOP",
     "xoxb-1234567890-abcdef",
+    "hf_" + "AbCd1234" * 4,
+    "npm_" + "Z9y8X7w6" * 4 + "abcd",
 ])
 def test_known_token_shapes_are_masked(secret):
     out = redact(f"using {secret} now")

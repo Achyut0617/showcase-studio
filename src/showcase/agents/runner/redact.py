@@ -19,6 +19,8 @@ _TOKENS = re.compile(
     r"|AKIA[0-9A-Z]{16}"                     # AWS access key id
     r"|xox[abposr]-[A-Za-z0-9-]{10,}"        # Slack
     r"|AIza[0-9A-Za-z_-]{35}"                # Google API key
+    r"|hf_[A-Za-z0-9]{30,}"                  # Hugging Face access token
+    r"|npm_[A-Za-z0-9]{36}"                  # npm access token
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )
