@@ -293,6 +293,8 @@ def test_more_ecosystem_manifests_found(project, manifest):
         ("secret.json", True), ("prod.tfvars", True), ("terraform.tfstate", True),
         ("terraform.tfstate.backup", True), ("vault.kdbx", True), ("office.ovpn", True),
         ("kubeconfig", True), ("secrets.yml.example", False), ("secrets.py", False),
+        ("server.ppk", True), ("AuthKey_ABC123.p8", True), (".pgpass", True),
+        (".my.cnf", True), (".s3cfg", True), (".boto", True), ("my.cnf", False),
     ],
 )
 def test_more_secret_files_flagged(project, name, sensitive):

@@ -93,9 +93,10 @@ MANIFESTS = frozenset(
 )
 
 _SENSITIVE_NAME = re.compile(
-    r"^(\.env(\..+)?|.*\.(pem|key|p12|pfx|keystore|jks)|id_(rsa|dsa|ecdsa|ed25519)"
+    r"^(\.env(\..+)?|.*\.(pem|key|p12|pfx|keystore|jks|ppk|p8)|id_(rsa|dsa|ecdsa|ed25519)"
     r"|credentials\.json|service-account.*\.json|\.npmrc|\.pypirc|\.netrc"
     r"|\.git-credentials|\.htpasswd|\.dockercfg|kubeconfig|secrets?\.(ya?ml|json)"
+    r"|\.pgpass|\.my\.cnf|\.s3cfg|\.boto"
     r"|.*\.(kdbx|ovpn|tfvars|tfstate(\.backup)?))$",
     re.IGNORECASE,
 )
