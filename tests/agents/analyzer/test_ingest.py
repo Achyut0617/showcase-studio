@@ -202,6 +202,30 @@ def test_fetch_remote_builds_safe_git_command(tmp_path):
     assert info == {"kind": "git", "commit": "abc123"}
 
 
+def test_fetch_branch_page_link_clones_that_branch(tmp_path):
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if "clone" in args:
+            (tmp_path / "repo").mkdir()
+        return subprocess.CompletedProcess(args, 0, "abc123\n", "")
+
+    link = "https://github.com/a/b/tree/dev/src"
+    info = fetch_source(link, tmp_path / "repo", runner=fake_run)
+    clone_args = calls[0]
+    i = clone_args.index("--")
+    assert clone_args[i + 1] == "https://github.com/a/b"
+    assert clone_args[clone_args.index("--branch") + 1] == "dev"
+    assert info == {"kind": "git", "commit": "abc123", "branch": "dev"}
+
+
+def test_fetch_odd_branch_name_in_a_link_is_refused(tmp_path):
+    with pytest.raises(IngestError, match="branch"):
+        fetch_source("https://github.com/a/b/tree/-x", tmp_path / "repo",
+                     runner=lambda *a, **k: None)
+
+
 def test_fetch_remote_failure_raises_with_git_message(tmp_path):
     def fake_run(args, **kwargs):
         return subprocess.CompletedProcess(args, 128, "", "fatal: repository not found\n")

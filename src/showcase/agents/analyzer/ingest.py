@@ -15,6 +15,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from showcase.core.source import split_browser_url
+
 SKIP_DIRS = frozenset(
     {
         ".git", ".hg", ".svn", "node_modules", "bower_components", ".venv", "venv", "env",
@@ -281,6 +283,9 @@ def _clear(dest: Path) -> None:
 
 
 def _clone(source: str, dest: Path, timeout: int, runner: Runner) -> dict:
+    url, branch = split_browser_url(source)  # a .../tree/<branch> link clones that branch
+    if branch is not None and not re.fullmatch(r"[\w][\w.-]*", branch):
+        raise IngestError(f"unsupported branch name {branch!r} in {source}")
     env = {
         **os.environ,
         "GIT_TERMINAL_PROMPT": "0",  # private/missing repo fails fast instead of hanging
@@ -292,7 +297,8 @@ def _clone(source: str, dest: Path, timeout: int, runner: Runner) -> dict:
         "git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
         "-c", "protocol.ssh.allow=always",
         "clone", "--depth", "1", "--no-tags", "--single-branch",
-        "--", source, str(dest),
+        *(["--branch", branch] if branch else []),
+        "--", url, str(dest),
     ]
     try:
         result = runner(args, env=env, capture_output=True, text=True, timeout=timeout)
@@ -311,4 +317,7 @@ def _clone(source: str, dest: Path, timeout: int, runner: Runner) -> dict:
     except subprocess.TimeoutExpired:
         head = None  # the clone worked; a missing commit id is not worth failing for
     commit = head.stdout.strip() if head is not None and head.returncode == 0 else None
-    return {"kind": "git", "commit": commit}
+    info = {"kind": "git", "commit": commit}
+    if branch:
+        info["branch"] = branch
+    return info
