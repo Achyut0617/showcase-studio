@@ -29,6 +29,13 @@ STEP_ENV = {
     "PIP_USER": "1",
     "PATH": "/work/.pyuser/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     "CI": "1",  # many tools skip prompts and spinners when they see this
+    "NO_COLOR": "1",
+    # Quieter logs: no "new pip available", npm funding or audit notices, no prompts.
+    "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+    "PIP_NO_INPUT": "1",
+    "npm_config_fund": "false",
+    "npm_config_audit": "false",
+    "npm_config_update_notifier": "false",
 }
 
 
