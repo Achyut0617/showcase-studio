@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor test lint fix docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
+.PHONY: help install doctor list stages status test lint fix docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -9,6 +9,15 @@ install:         ## install the app and dev tools into the current Python
 
 doctor:          ## check what this machine has and what is missing
 	showcase doctor
+
+list:            ## every job and where it stopped
+	showcase list
+
+stages:          ## the pipeline's stages in order and which are built
+	showcase stages
+
+status:          ## one job's stages: make status JOB=jobs/<job>
+	showcase status "$(JOB)"
 
 test:            ## run all tests
 	pytest -q
