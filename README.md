@@ -82,7 +82,13 @@ showcase run <repo> --until write_docs                      # stop once the docs
 showcase resume jobs/<job> --until record                   # carry on, stop again after record
 showcase reset jobs/<job> --from write_docs                 # re-open write_docs and every later stage
 showcase status jobs/<job> --json                           # stages, next stage, time, approval as JSON
+showcase list --json                                        # every job as a JSON list
+showcase doctor --json                                      # the checks as JSON (exit 1 if one is missing)
 ```
+
+A link copied from the browser works too: `showcase run
+https://github.com/<user>/<repo>/tree/dev` clones the `dev` branch and names the job after
+the repo, not the branch.
 
 `reset` also withdraws any approval: the output is about to change, so it has to be
 reviewed and approved again before `publish` will run.
@@ -110,7 +116,11 @@ then one run step, then one test step. Each step is its own sandboxed container:
   the limit counts as **started**, since most servers never exit;
 - a failed install stops the rest; Docker and board-flashing commands are listed as
   "not tried" with the reason;
-- keys, tokens and passwords in the output are replaced with `[REDACTED]` before saving.
+- keys, tokens and passwords in the output are replaced with `[REDACTED]` before saving
+  (GitHub, GitLab, OpenAI/Anthropic, AWS, Slack, Google, Hugging Face, npm and Stripe
+  keys, `Authorization` headers, `NAME=secret` lines, passwords in URLs, private keys);
+- the saved output is plain text: colour codes and progress-bar redraws are removed, and
+  pip and npm are asked not to print update, funding and audit notices.
 
 `run_report.json` records every step and a verdict. `simulated: true` means the demo
 cannot show real output (no Docker, no image, nothing to run, or it failed); `showcase

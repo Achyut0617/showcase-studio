@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Run stage
+- More secrets masked in the saved output: Hugging Face, npm, Stripe secret and GitLab
+  tokens, and `Authorization` / `Bearer` values (the scheme name stays).
+- The output tail is plain text: no colour codes, and a progress bar keeps only its
+  last frame, so a long download no longer pushes the real error out of the tail.
+- Steps run with `NO_COLOR` and without pip's version check or npm's fund, audit and
+  update notices.
+
+### Analyze
+- A GitHub or GitLab branch or file page link (`.../tree/dev`) clones that branch and
+  names the job after the repo.
+- Bun, PDM, Pixi, Nix, Mix, Dart, CocoaPods and NuGet lock files count as generated.
+- Skipped: `.ipynb_checkpoints`, `htmlcov`, `.hypothesis`, `.pixi`, `.docusaurus`,
+  `.vercel`, `.serverless`, `.sass-cache`, `DerivedData`.
+- Flagged as sensitive: `.ppk`, `.p8`, `.pgpass`, `.my.cnf`, `.s3cfg`, `.boto`.
+
+### Commands
+- `showcase list --json` and `showcase doctor --json`.
+- `make list`, `make stages` and `make status JOB=...`.
+
 ### Voice capture
 - `voice check` shows how many takes are good, usable and redo (`verdicts` in `--json`),
   and `--redo-only` lists just the takes to record again.
