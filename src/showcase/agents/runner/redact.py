@@ -21,6 +21,8 @@ _TOKENS = re.compile(
     r"|AIza[0-9A-Za-z_-]{35}"                # Google API key
     r"|hf_[A-Za-z0-9]{30,}"                  # Hugging Face access token
     r"|npm_[A-Za-z0-9]{36}"                  # npm access token
+    r"|[sr]k_(?:live|test)_[A-Za-z0-9]{20,}"  # Stripe secret / restricted key
+    r"|glpat-[A-Za-z0-9_-]{20,}"             # GitLab personal access token
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )

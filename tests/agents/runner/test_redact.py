@@ -15,6 +15,9 @@ from showcase.agents.runner.redact import MASK, redact
     "xoxb-1234567890-abcdef",
     "hf_" + "AbCd1234" * 4,
     "npm_" + "Z9y8X7w6" * 4 + "abcd",
+    "sk_live_" + "4eC39HqLyjWDarjtT1zdp7dc",
+    "rk_test_" + "a1B2c3D4e5F6g7H8i9J0k1L2",
+    "glpat-" + "xYz12_AbC-34dEf56GhI",
 ])
 def test_known_token_shapes_are_masked(secret):
     out = redact(f"using {secret} now")
@@ -48,3 +51,8 @@ def test_step_output_is_redacted_before_it_is_kept(tmp_path):
 
     r = run_step(PlannedStep("python app.py", "run", "x"), tmp_path, "img", runner=runner)
     assert "abc" not in r.stdout_tail and "ghp_" not in r.stderr_tail
+
+
+def test_stripe_publishable_key_is_left_alone():
+    text = "pk_live_" + "a" * 24  # meant to be public, shown in the browser
+    assert redact(text) == text
