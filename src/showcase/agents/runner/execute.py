@@ -9,6 +9,7 @@ step put there is still present for the run and test steps.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 from collections.abc import Callable
@@ -31,6 +32,10 @@ STEP_ENV = {
 }
 
 
+# Colour and cursor codes (ESC [ ... letter) that npm, pytest and cargo print on a TTY.
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
 @dataclass
 class StepResult:
     command: str
@@ -49,7 +54,8 @@ def tail(text: str | bytes | None, lines: int = TAIL_LINES) -> str:
     """The last ``lines`` lines of a command's output, with secrets masked."""
     if isinstance(text, bytes):
         text = text.decode("utf-8", errors="replace")
-    return redact("\n".join((text or "").rstrip().splitlines()[-lines:]))
+    text = _ANSI.sub("", text or "")
+    return redact("\n".join(text.rstrip().splitlines()[-lines:]))
 
 
 def step_args(step: PlannedStep, input_dir: Path, image: str, limits: SandboxLimits,

@@ -66,3 +66,8 @@ def test_missing_docker_binary_is_an_error_result(tmp_path):
 
 def test_tail_keeps_the_last_lines():
     assert tail("\n".join(str(i) for i in range(100)), lines=3) == "97\n98\n99"
+
+
+def test_tail_drops_colour_codes():
+    coloured = "\x1b[32m3 passed\x1b[0m in 0.1s\n\x1b[1;31mERR!\x1b[0m"
+    assert tail(coloured) == "3 passed in 0.1s\nERR!"
