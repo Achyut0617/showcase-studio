@@ -66,6 +66,11 @@ _NAMES: dict[str, tuple[str, str]] = {
     "Pipfile.lock": ("Lockfile", "generated"), "Cargo.lock": ("Lockfile", "generated"),
     "composer.lock": ("Lockfile", "generated"), "Gemfile.lock": ("Lockfile", "generated"),
     "go.sum": ("Lockfile", "generated"), "uv.lock": ("Lockfile", "generated"),
+    "bun.lock": ("Lockfile", "generated"), "bun.lockb": ("Lockfile", "generated"),
+    "pdm.lock": ("Lockfile", "generated"), "pixi.lock": ("Lockfile", "generated"),
+    "flake.lock": ("Lockfile", "generated"), "mix.lock": ("Lockfile", "generated"),
+    "pubspec.lock": ("Lockfile", "generated"), "Podfile.lock": ("Lockfile", "generated"),
+    "packages.lock.json": ("Lockfile", "generated"),
 }
 _SHEBANG = {
     "python": "Python", "node": "JavaScript", "bash": "Shell", "sh": "Shell",

@@ -224,6 +224,18 @@ def test_lock_files_are_generated_not_data(project):
     assert "JSON" not in langs or langs["JSON"]["lines"] < 10
 
 
+@pytest.mark.parametrize(
+    "lock", ["bun.lock", "pdm.lock", "flake.lock", "pubspec.lock", "Podfile.lock",
+             "packages.lock.json"],
+)
+def test_more_lock_files_are_generated(project, lock):
+    write(project, lock, "x\n" * 200)
+    scan = scan_tree(project)
+    entry = next(f for f in scan["files"] if f["path"] == lock)
+    assert entry["language"] == "Lockfile"
+    assert scan["languages"]["Lockfile"]["kind"] == "generated"
+
+
 def test_slow_rev_parse_does_not_fail_a_good_clone(tmp_path):
     def fake_run(args, **kwargs):
         if "clone" in args:
