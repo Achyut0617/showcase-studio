@@ -33,6 +33,12 @@ _ASSIGN = re.compile(
 )
 _PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
                   re.S)
+# "Authorization: Bearer <token>" / "Basic <base64>" headers that a client logs, and a
+# bare "Bearer <token>" when the token has a digit (so prose like "Bearer auth" stays).
+_AUTH_HEADER = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*['\"]?(?:bearer|basic|token)\s+)([^\s'\"]+)"
+)
+_BEARER = re.compile(r"(?i)(\bbearer\s+)(?=[A-Za-z0-9._~+/=-]*\d)([A-Za-z0-9._~+/=-]{8,})")
 _URL_PASSWORD = re.compile(r"(\w+://[^:/\s@]+:)([^@\s]+)(@)")
 
 
@@ -41,6 +47,8 @@ def redact(text: str) -> str:
     if not text:
         return text
     text = _PEM.sub(MASK, text)
+    text = _AUTH_HEADER.sub(rf"\g<1>{MASK}", text)
+    text = _BEARER.sub(rf"\g<1>{MASK}", text)
     text = _URL_PASSWORD.sub(rf"\g<1>{MASK}\g<3>", text)
     text = _ASSIGN.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{MASK}{m.group(3)}", text)
     return _TOKENS.sub(MASK, text)

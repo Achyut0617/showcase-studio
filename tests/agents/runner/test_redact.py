@@ -56,3 +56,13 @@ def test_step_output_is_redacted_before_it_is_kept(tmp_path):
 def test_stripe_publishable_key_is_left_alone():
     text = "pk_live_" + "a" * 24  # meant to be public, shown in the browser
     assert redact(text) == text
+
+
+def test_authorization_headers_keep_the_scheme():
+    out = redact("Authorization: Bearer abc.def.ghi9\nauthorization: Basic dXNlcjpwYXNz")
+    assert out == f"Authorization: Bearer {MASK}\nauthorization: Basic {MASK}"
+
+
+def test_bare_bearer_token_is_masked_but_prose_is_not():
+    assert redact("sent Bearer t0ken12345") == f"sent Bearer {MASK}"
+    assert redact("uses Bearer authentication") == "uses Bearer authentication"
