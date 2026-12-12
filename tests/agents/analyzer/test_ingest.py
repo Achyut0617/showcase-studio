@@ -248,7 +248,9 @@ def test_slow_rev_parse_does_not_fail_a_good_clone(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "cache_dir", [".svelte-kit", ".turbo", ".angular", ".parcel-cache", ".expo", ".cache"]
+    "cache_dir",
+    [".svelte-kit", ".turbo", ".angular", ".parcel-cache", ".expo", ".cache",
+     ".ipynb_checkpoints", "htmlcov", ".hypothesis", ".docusaurus", "DerivedData"],
 )
 def test_framework_cache_dirs_are_skipped(project, cache_dir):
     write(project, f"{cache_dir}/output/bundle.js", "var x = 1;\n" * 1000)

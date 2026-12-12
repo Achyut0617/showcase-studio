@@ -22,6 +22,8 @@ SKIP_DIRS = frozenset(
         "build", "target", ".next", ".nuxt", ".gradle", ".idea", ".vscode", "coverage",
         ".pio", ".dart_tool", "Pods", ".terraform", ".svelte-kit", ".turbo", ".angular",
         ".parcel-cache", ".nyc_output", ".expo", ".eggs", "site-packages", ".cache",
+        ".ipynb_checkpoints", "htmlcov", ".hypothesis", ".pixi", ".docusaurus", ".vercel",
+        ".serverless", ".sass-cache", "DerivedData",
     }
 )
 
