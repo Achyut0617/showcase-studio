@@ -54,8 +54,10 @@ def tail(text: str | bytes | None, lines: int = TAIL_LINES) -> str:
     """The last ``lines`` lines of a command's output, with secrets masked."""
     if isinstance(text, bytes):
         text = text.decode("utf-8", errors="replace")
-    text = _ANSI.sub("", text or "")
-    return redact("\n".join(text.rstrip().splitlines()[-lines:]))
+    text = _ANSI.sub("", text or "").replace("\r\n", "\n")
+    # A progress bar redraws one line with \r; keep only what the screen last showed.
+    shown = [line.rstrip("\r").rsplit("\r", 1)[-1] for line in text.rstrip().split("\n")]
+    return redact("\n".join(shown[-lines:]))
 
 
 def step_args(step: PlannedStep, input_dir: Path, image: str, limits: SandboxLimits,

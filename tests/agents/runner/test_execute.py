@@ -71,3 +71,9 @@ def test_tail_keeps_the_last_lines():
 def test_tail_drops_colour_codes():
     coloured = "\x1b[32m3 passed\x1b[0m in 0.1s\n\x1b[1;31mERR!\x1b[0m"
     assert tail(coloured) == "3 passed in 0.1s\nERR!"
+
+
+def test_tail_keeps_only_the_last_frame_of_a_progress_bar():
+    bar = "".join(f"\rDownloading {i}%" for i in range(0, 101, 10))
+    out = tail(f"start\r\n{bar}\ndone", lines=3)
+    assert out == "start\nDownloading 100%\ndone"
