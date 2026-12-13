@@ -331,3 +331,16 @@ def test_setup_steps_read_poetry_scripts(tmp_path):
                           'serve = "x.app:run"\n',
     })
     assert [s.command for s in setup_steps(a)] == ["pip install -e .", "serve --help"]
+
+
+@pytest.mark.parametrize("manifest, expected", [
+    ("Package.swift", ["swift build", "swift run"]),
+    ("build.zig", ["zig build", "zig build run"]),
+    ("mix.exs", ["mix deps.get", "mix run"]),
+    ("Project.toml", ["julia --project=. -e 'using Pkg; Pkg.instantiate()'"]),
+])
+def test_setup_steps_for_swift_zig_elixir_and_julia(tmp_path, manifest, expected):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {manifest: "\n"})
+    assert [s.command for s in setup_steps(a)] == expected
