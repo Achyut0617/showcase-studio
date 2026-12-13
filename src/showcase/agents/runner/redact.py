@@ -26,9 +26,11 @@ _TOKENS = re.compile(
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )
-# NAME=value or NAME: value where the name says it is secret.
+# NAME=value or NAME: value where the name says it is secret. Hyphens are allowed so
+# headers (X-Api-Key: ..., X-Auth-Token: ...) and flags (--api-key=...) count too.
 _ASSIGN = re.compile(
-    r"(?i)\b([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY)[A-Z0-9_]*)"
+    r"(?i)\b([A-Z0-9_-]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY)"
+    r"[A-Z0-9_-]*)"
     r"(\s*[=:]\s*)(['\"]?)([^\s'\"]+)\3"
 )
 _PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",

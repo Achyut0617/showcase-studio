@@ -66,3 +66,10 @@ def test_authorization_headers_keep_the_scheme():
 def test_bare_bearer_token_is_masked_but_prose_is_not():
     assert redact("sent Bearer t0ken12345") == f"sent Bearer {MASK}"
     assert redact("uses Bearer authentication") == "uses Bearer authentication"
+
+
+def test_hyphenated_header_and_flag_names_are_masked():
+    out = redact("X-Api-Key: abc123def\nx-auth-token: zz99yy\nrun --api-key=s3cr3t now")
+    assert "abc123def" not in out and "zz99yy" not in out and "s3cr3t" not in out
+    assert "X-Api-Key: " + MASK in out and "--api-key=" + MASK in out
+    assert redact("Content-Type: application/json") == "Content-Type: application/json"
