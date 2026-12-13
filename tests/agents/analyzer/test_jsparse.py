@@ -51,3 +51,14 @@ def test_packages_and_escapes_do_not_resolve():
     assert resolve_js_import("express", "app.ts", existing) is None
     assert resolve_js_import("../../etc/passwd", "app.ts", existing) is None
     assert resolve_js_import("./missing", "app.ts", existing) is None
+
+
+def test_url_imports_are_not_cut_off_as_comments():
+    text = (
+        'import { serve } from "https://deno.land/std/http/server.ts"; // web server\n'
+        "const api = 'http://localhost:3000'; /* not an import */\n"
+        "export function start() {}\n"
+    )
+    out = parse_js(text)
+    assert [i["module"] for i in out["imports"]] == ["https://deno.land/std/http/server.ts"]
+    assert [s["name"] for s in out["symbols"]] == ["start"]

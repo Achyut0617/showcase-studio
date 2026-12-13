@@ -11,7 +11,13 @@ from __future__ import annotations
 import posixpath
 import re
 
-_COMMENTS = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+# Strings are matched first so a "//" inside one (a URL import, as Deno uses) is not
+# mistaken for the start of a comment.
+_COMMENTS = re.compile(
+    r"""(?P<str>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)"""
+    r"|//[^\n]*|/\*.*?\*/",
+    re.DOTALL,
+)
 
 _X = re.M | re.X
 
@@ -48,7 +54,9 @@ JS_EXTENSIONS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte"
 
 def _blank_comments(text: str) -> str:
     # keep newlines so line numbers stay right
-    return _COMMENTS.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    return _COMMENTS.sub(
+        lambda m: m.group(0) if m.group("str") else re.sub(r"[^\n]", " ", m.group(0)), text
+    )
 
 
 def _line(text: str, pos: int) -> int:
