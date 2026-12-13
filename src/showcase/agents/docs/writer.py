@@ -203,7 +203,10 @@ def _pyproject_steps(repo: Path, rel: str) -> list[Step]:
         data = tomllib.loads((repo / rel).read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, OSError):
         return steps
-    for name in sorted(data.get("project", {}).get("scripts", {})):
+    # Poetry before 2.0 kept console scripts in its own table instead of [project].
+    scripts = (data.get("project", {}).get("scripts")
+               or data.get("tool", {}).get("poetry", {}).get("scripts") or {})
+    for name in sorted(scripts):
         steps.append(Step(f"{name} --help", rel, "run"))
     return steps
 

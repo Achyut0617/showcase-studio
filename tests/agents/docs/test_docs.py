@@ -321,3 +321,13 @@ def test_setup_steps_use_npm_ci_when_package_lock_is_there(tmp_path):
     assert [s.command for s in setup_steps(a)] == [
         "npm ci", "npm start", "(cd old && npm install)",
     ]
+
+
+def test_setup_steps_read_poetry_scripts(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "pyproject.toml": '[tool.poetry]\nname="x"\n[tool.poetry.scripts]\n'
+                          'serve = "x.app:run"\n',
+    })
+    assert [s.command for s in setup_steps(a)] == ["pip install -e .", "serve --help"]
