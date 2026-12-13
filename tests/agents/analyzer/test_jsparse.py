@@ -62,3 +62,12 @@ def test_url_imports_are_not_cut_off_as_comments():
     out = parse_js(text)
     assert [i["module"] for i in out["imports"]] == ["https://deno.land/std/http/server.ts"]
     assert [s["name"] for s in out["symbols"]] == ["start"]
+
+
+def test_typescript_esm_js_extension_resolves_to_the_ts_file():
+    existing = {"src/db.ts", "src/view.tsx", "src/lib.mts", "src/real.js", "src/real.ts"}
+    assert resolve_js_import("./db.js", "src/index.ts", existing) == "src/db.ts"
+    assert resolve_js_import("./view.js", "src/index.ts", existing) == "src/view.tsx"
+    assert resolve_js_import("./lib.mjs", "src/index.ts", existing) == "src/lib.mts"
+    # a real .js file is still preferred when it exists
+    assert resolve_js_import("./real.js", "src/index.ts", existing) == "src/real.js"

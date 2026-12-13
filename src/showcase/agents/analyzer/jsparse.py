@@ -52,6 +52,9 @@ _SYMBOL_PATTERNS = [
 JS_EXTENSIONS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte")
 
 
+_TS_FOR_JS = {".js": (".ts", ".tsx"), ".jsx": (".tsx",), ".mjs": (".mts",), ".cjs": (".cts",)}
+
+
 def _blank_comments(text: str) -> str:
     # keep newlines so line numbers stay right
     return _COMMENTS.sub(
@@ -110,6 +113,9 @@ def resolve_js_import(spec: str, importer: str, existing: set[str]) -> str | Non
     if base.startswith(".."):
         return None
     candidates = [base]
+    # TypeScript ESM code imports "./db.js" for the file that is db.ts on disk.
+    stem, ext = posixpath.splitext(base)
+    candidates += [stem + ts for ts in _TS_FOR_JS.get(ext, ())]
     candidates += [base + ext for ext in JS_EXTENSIONS]
     candidates += [f"{base}/index{ext}" for ext in JS_EXTENSIONS]
     for c in candidates:
