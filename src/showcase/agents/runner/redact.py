@@ -23,6 +23,10 @@ _TOKENS = re.compile(
     r"|npm_[A-Za-z0-9]{36}"                  # npm access token
     r"|[sr]k_(?:live|test)_[A-Za-z0-9]{20,}"  # Stripe secret / restricted key
     r"|glpat-[A-Za-z0-9_-]{20,}"             # GitLab personal access token
+    r"|SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}"  # SendGrid API key
+    r"|do[opr]_v1_[a-f0-9]{64}"              # DigitalOcean tokens
+    r"|GOCSPX-[A-Za-z0-9_-]{28}"             # Google OAuth client secret
+    r"|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}"   # Shopify access tokens
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )
