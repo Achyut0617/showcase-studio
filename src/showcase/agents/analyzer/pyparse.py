@@ -94,6 +94,7 @@ def _has_main_guard(tree: ast.Module) -> bool:
 
 def parse_python(text: str) -> dict:
     """Docstring, top-level symbols, imports and main guard of one Python file."""
+    text = text.removeprefix("\ufeff")  # files saved on Windows often start with a BOM
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError) as exc:

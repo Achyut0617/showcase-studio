@@ -118,3 +118,10 @@ def test_calls_recorded_per_function():
     assert syms["save"]["calls"] == ["db.session.add", "validate"]
     assert syms["Room.join"]["calls"] == ["log", "self.notify"]
     assert syms["Room"]["calls"] == []
+
+
+def test_file_starting_with_a_byte_order_mark_still_parses():
+    out = parse_python('﻿"""Saved by Notepad."""\n\ndef main():\n    pass\n')
+    assert out["parse_error"] is None
+    assert out["doc"] == "Saved by Notepad."
+    assert [s["name"] for s in out["symbols"]] == ["main"]
