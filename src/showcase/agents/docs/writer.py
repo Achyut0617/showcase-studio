@@ -180,8 +180,12 @@ def _js_tool(folder: Path) -> str:
 
 
 def _npm_steps(repo: Path, rel: str) -> list[Step]:
-    tool = _js_tool((repo / rel).parent)
-    steps = [Step(f"{tool} install", rel, "install")]
+    folder = (repo / rel).parent
+    tool = _js_tool(folder)
+    # npm ci installs exactly what package-lock.json pins, and fails loudly if the
+    # lock file and package.json disagree instead of quietly rewriting it.
+    locked_npm = tool == "npm" and (folder / "package-lock.json").is_file()
+    steps = [Step("npm ci" if locked_npm else f"{tool} install", rel, "install")]
     try:
         scripts = json.loads((repo / rel).read_text(encoding="utf-8")).get("scripts") or {}
     except (ValueError, OSError, AttributeError):

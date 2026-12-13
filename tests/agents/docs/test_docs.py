@@ -308,3 +308,16 @@ def test_setup_steps_use_the_package_manager_of_the_lock_file(tmp_path):
         "pnpm install", "pnpm run dev", "pnpm run test",
         "(cd web && yarn install)", "(cd web && yarn run dev)", "(cd web && yarn run test)",
     ]
+
+
+def test_setup_steps_use_npm_ci_when_package_lock_is_there(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "package.json": json.dumps({"scripts": {"start": "node ."}}),
+        "package-lock.json": "{}",
+        "old/package.json": "{}",
+    })
+    assert [s.command for s in setup_steps(a)] == [
+        "npm ci", "npm start", "(cd old && npm install)",
+    ]
