@@ -80,6 +80,9 @@ _NAMES: dict[str, tuple[str, str]] = {
 _SHEBANG = {
     "python": "Python", "node": "JavaScript", "bash": "Shell", "sh": "Shell",
     "zsh": "Shell", "ruby": "Ruby", "perl": "Perl", "php": "PHP", "lua": "Lua",
+    "dash": "Shell", "ksh": "Shell", "fish": "Shell", "pwsh": "PowerShell",
+    "deno": "TypeScript", "ts-node": "TypeScript", "tsx": "TypeScript", "bun": "JavaScript",
+    "Rscript": "R", "julia": "Julia", "elixir": "Elixir", "groovy": "Groovy",
 }
 _KIND = {lang: kind for lang, kind in [*_EXT.values(), *_NAMES.values()]}
 

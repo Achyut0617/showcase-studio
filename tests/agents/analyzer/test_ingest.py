@@ -74,6 +74,19 @@ def test_detect_language_from_shebang(tmp_path):
     assert detect_language(q) == "Shell"
 
 
+@pytest.mark.parametrize("line, lang", [
+    ("#!/usr/bin/env -S deno run --allow-net", "TypeScript"),
+    ("#!/usr/bin/env bun", "JavaScript"),
+    ("#!/usr/bin/env tsx", "TypeScript"),
+    ("#!/usr/bin/env Rscript", "R"),
+    ("#!/usr/bin/env pwsh", "PowerShell"),
+    ("#!/usr/bin/fish", "Shell"),
+])
+def test_detect_language_from_newer_runtime_shebangs(tmp_path, line, lang):
+    p = write(tmp_path, "bin/tool", f"{line}\nmain()\n")
+    assert detect_language(p) == lang
+
+
 # --- tree scan ------------------------------------------------------------
 
 
