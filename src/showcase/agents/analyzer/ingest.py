@@ -35,6 +35,7 @@ _EXT: dict[str, tuple[str, str]] = {
     ".js": ("JavaScript", "code"), ".mjs": ("JavaScript", "code"),
     ".cjs": ("JavaScript", "code"), ".jsx": ("JavaScript", "code"),
     ".ts": ("TypeScript", "code"), ".tsx": ("TypeScript", "code"),
+    ".mts": ("TypeScript", "code"), ".cts": ("TypeScript", "code"),
     ".java": ("Java", "code"), ".kt": ("Kotlin", "code"), ".kts": ("Kotlin", "code"),
     ".c": ("C", "code"), ".h": ("C", "code"),
     ".cpp": ("C++", "code"), ".cc": ("C++", "code"), ".cxx": ("C++", "code"),

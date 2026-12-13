@@ -162,3 +162,15 @@ def test_from_package_import_several_submodules_links_each(tmp_path):
     calls = {(c["from"], c["to"]) for c in cm["calls"]}
     assert ("app/main.py::boot", "app/routers/people.py::mount") in calls
     assert ("app/main.py::boot", "app/routers/area.py::mount") in calls
+
+
+def test_mts_and_cts_modules_are_mapped(tmp_path):
+    write(tmp_path, {
+        "src/main.mts": "import { load } from './config.mjs';\nexport function main() {}\n",
+        "src/config.mts": "export function load() {}\n",
+        "src/legacy.cts": "const c = require('./config.mjs');\n",
+    })
+    cm = code_map(tmp_path)
+    assert {"from": "src/main.mts", "to": "src/config.mts"} in cm["dependencies"]
+    assert [s["name"] for s in cm["modules"]["src/main.mts"]["symbols"]] == ["main"]
+    assert "src/legacy.cts" in cm["modules"]

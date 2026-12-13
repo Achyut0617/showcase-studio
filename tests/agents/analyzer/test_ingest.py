@@ -49,6 +49,8 @@ def project(tmp_path):
         ("a.py", "Python"),
         ("a.tsx", "TypeScript"),
         ("a.jsx", "JavaScript"),
+        ("a.mts", "TypeScript"),
+        ("a.cts", "TypeScript"),
         ("a.c", "C"),
         ("a.h", "C"),
         ("a.cpp", "C++"),
