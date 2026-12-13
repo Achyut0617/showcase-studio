@@ -50,3 +50,10 @@ def test_nothing_to_run_gives_an_empty_plan(tmp_path):
     plan = plan_run(analysis(tmp_path, {}))
     assert plan.empty
     assert plan.to_dict() == {"steps": [], "skipped": []}
+
+
+def test_flutter_run_is_skipped_but_pub_get_is_planned(tmp_path):
+    plan = plan_run(analysis(tmp_path, {"pubspec.yaml": "name: app\n"}))
+    assert [s.command for s in plan.steps] == ["flutter pub get"]
+    assert plan.skipped[0]["command"] == "flutter run"
+    assert "emulator" in plan.skipped[0]["why"]

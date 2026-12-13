@@ -11,10 +11,12 @@ from dataclasses import asdict, dataclass, field
 
 from showcase.agents.docs.writer import Analysis, setup_steps
 
-# Inside the sandbox there is no Docker daemon and no device to flash.
+# Inside the sandbox there is no Docker daemon, no device to flash and no phone,
+# emulator or screen to start an app on.
 _CANNOT_RUN = (
     ("docker ", "needs Docker inside the sandbox"),
     ("pio run --target upload", "flashes a board, which the sandbox has no access to"),
+    ("flutter run", "needs a phone, emulator or browser, which the sandbox has none of"),
 )
 MAX_STEPS = {"install": 2, "run": 1, "test": 1}
 
