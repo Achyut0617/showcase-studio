@@ -73,3 +73,15 @@ def test_hyphenated_header_and_flag_names_are_masked():
     assert "abc123def" not in out and "zz99yy" not in out and "s3cr3t" not in out
     assert "X-Api-Key: " + MASK in out and "--api-key=" + MASK in out
     assert redact("Content-Type: application/json") == "Content-Type: application/json"
+
+
+@pytest.mark.parametrize("url, kept", [
+    ("https://hooks.slack.com/services/T0001/B0002/XyZsecret123",
+     "https://hooks.slack.com/services/"),
+    ("https://discord.com/api/webhooks/123456789/abc-DEF_token",
+     "https://discord.com/api/webhooks/"),
+    ("https://discordapp.com/api/webhooks/42/tok3n", "https://discordapp.com/api/webhooks/"),
+])
+def test_webhook_urls_keep_the_host_but_lose_the_secret_path(url, kept):
+    out = redact(f"posting to {url} ok")
+    assert out == f"posting to {kept}{MASK} ok"

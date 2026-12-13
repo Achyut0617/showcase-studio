@@ -42,6 +42,11 @@ _AUTH_HEADER = re.compile(
 )
 _BEARER = re.compile(r"(?i)(\bbearer\s+)(?=[A-Za-z0-9._~+/=-]*\d)([A-Za-z0-9._~+/=-]{8,})")
 _URL_PASSWORD = re.compile(r"(\w+://[^:/\s@]+:)([^@\s]+)(@)")
+# Webhook URLs carry their secret in the path: anyone holding one can post as the app.
+_WEBHOOK = re.compile(
+    r"(https://(?:hooks\.slack\.com/(?:services|workflows|triggers)"
+    r"|(?:canary\.|ptb\.)?discord(?:app)?\.com/api/webhooks)/)[\w/-]+"
+)
 
 
 def redact(text: str) -> str:
@@ -52,5 +57,6 @@ def redact(text: str) -> str:
     text = _AUTH_HEADER.sub(rf"\g<1>{MASK}", text)
     text = _BEARER.sub(rf"\g<1>{MASK}", text)
     text = _URL_PASSWORD.sub(rf"\g<1>{MASK}\g<3>", text)
+    text = _WEBHOOK.sub(rf"\g<1>{MASK}", text)
     text = _ASSIGN.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}{MASK}{m.group(3)}", text)
     return _TOKENS.sub(MASK, text)
