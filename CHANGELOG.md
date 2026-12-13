@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Run stage
+- JavaScript projects install and run with pnpm, yarn or bun when that is their lock
+  file, and with `npm ci` when they have a `package-lock.json`. The sandbox image now
+  includes pnpm and yarn.
+- `flutter run` is skipped with a reason: the sandbox has no phone, emulator or browser.
+- Also masked: SendGrid, DigitalOcean, Google OAuth client and Shopify secrets, Slack
+  and Discord webhook URLs, and hyphenated names such as `X-Api-Key:` and `--api-key=`.
 - More secrets masked in the saved output: Hugging Face, npm, Stripe secret and GitLab
   tokens, and `Authorization` / `Bearer` values (the scheme name stays).
 - The output tail is plain text: no colour codes, and a progress bar keeps only its
@@ -11,6 +17,18 @@
   update notices.
 
 ### Analyze
+- Python files that start with a byte order mark (saved by Notepad) parse instead of
+  being dropped as errors.
+- URL imports (`import ... from "https://deno.land/..."`) are no longer cut off as
+  comments.
+- TypeScript ESM imports written as `./db.js` resolve to `db.ts`; `.mts` and `.cts`
+  files are read as TypeScript.
+- Deno, Bun, tsx, Rscript, pwsh and fish `#!` lines are recognised.
+- Flagged as sensitive: AWS `credentials`, `.vault-token`, `.terraformrc`, `.keytab`.
+
+### Docs
+- SETUP.md has steps for Swift (`Package.swift`), Zig (`build.zig`), Elixir (`mix.exs`)
+  and Julia (`Project.toml`) projects, and finds Poetry's `[tool.poetry.scripts]`.
 - A GitHub or GitLab branch or file page link (`.../tree/dev`) clones that branch and
   names the job after the repo.
 - Bun, PDM, Pixi, Nix, Mix, Dart, CocoaPods and NuGet lock files count as generated.

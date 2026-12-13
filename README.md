@@ -109,16 +109,20 @@ docker build -t showcase-sandbox:base sandbox/
 
 `run` tries the project for real, using only commands a manifest gives (`package.json`,
 `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml` ...): up to two install steps,
-then one run step, then one test step. Each step is its own sandboxed container:
+then one run step, then one test step. JavaScript projects use the package manager their
+lock file belongs to (pnpm, yarn or bun; `npm ci` for a `package-lock.json`). Each step is
+its own sandboxed container:
 
 - install steps may use the network to download packages; run and test steps never can;
 - each step has a time limit (`SHOWCASE_RUN_TIMEOUT`, 300 s); a run step still going at
   the limit counts as **started**, since most servers never exit;
-- a failed install stops the rest; Docker and board-flashing commands are listed as
-  "not tried" with the reason;
+- a failed install stops the rest; Docker, board-flashing and `flutter run` commands are
+  listed as "not tried" with the reason;
 - keys, tokens and passwords in the output are replaced with `[REDACTED]` before saving
-  (GitHub, GitLab, OpenAI/Anthropic, AWS, Slack, Google, Hugging Face, npm and Stripe
-  keys, `Authorization` headers, `NAME=secret` lines, passwords in URLs, private keys);
+  (GitHub, GitLab, OpenAI/Anthropic, AWS, Slack, Google, Hugging Face, npm, Stripe,
+  SendGrid, DigitalOcean and Shopify keys, Slack and Discord webhook URLs,
+  `Authorization` and `X-Api-Key` headers, `NAME=secret` lines, passwords in URLs,
+  private keys);
 - the saved output is plain text: colour codes and progress-bar redraws are removed, and
   pip and npm are asked not to print update, funding and audit notices.
 
