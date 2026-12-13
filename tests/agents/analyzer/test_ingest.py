@@ -334,6 +334,8 @@ def test_more_ecosystem_manifests_found(project, manifest):
         ("kubeconfig", True), ("secrets.yml.example", False), ("secrets.py", False),
         ("server.ppk", True), ("AuthKey_ABC123.p8", True), (".pgpass", True),
         (".my.cnf", True), (".s3cfg", True), (".boto", True), ("my.cnf", False),
+        ("credentials", True), (".vault-token", True), (".terraformrc", True),
+        ("service.keytab", True), ("credentials.md", False), ("credentials.py", False),
     ],
 )
 def test_more_secret_files_flagged(project, name, sensitive):

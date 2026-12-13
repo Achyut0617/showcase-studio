@@ -103,6 +103,7 @@ _SENSITIVE_NAME = re.compile(
     r"|credentials\.json|service-account.*\.json|\.npmrc|\.pypirc|\.netrc"
     r"|\.git-credentials|\.htpasswd|\.dockercfg|kubeconfig|secrets?\.(ya?ml|json)"
     r"|\.pgpass|\.my\.cnf|\.s3cfg|\.boto"
+    r"|credentials|\.vault-token|\.terraformrc|terraform\.rc|\.keytab|.*\.keytab"
     r"|.*\.(kdbx|ovpn|tfvars|tfstate(\.backup)?))$",
     re.IGNORECASE,
 )
