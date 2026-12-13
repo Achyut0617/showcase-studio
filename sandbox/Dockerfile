@@ -6,6 +6,8 @@ FROM python:3.12-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git nodejs npm ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
+    && npm install -g --no-fund --no-audit pnpm yarn \
+    && npm cache clean --force \
     && useradd --create-home --uid 1000 runner
 
 # The root filesystem is read-only at run time and only /tmp is writable, so
@@ -16,7 +18,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     XDG_CACHE_HOME=/tmp/.cache \
     npm_config_cache=/tmp/.npm \
-    npm_config_update_notifier=false
+    npm_config_update_notifier=false \
+    npm_config_store_dir=/tmp/.pnpm-store \
+    YARN_CACHE_FOLDER=/tmp/.yarn
 
 WORKDIR /work
 USER runner

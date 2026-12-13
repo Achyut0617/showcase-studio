@@ -169,15 +169,26 @@ class Step:
     kind: str  # "install" | "run" | "test"
 
 
+# lock file -> the package manager that wrote it; the project's own tool installs
+# exactly what it pinned, where npm would ignore the lock file and resolve afresh.
+_JS_LOCKS = (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lock", "bun"),
+             ("bun.lockb", "bun"))
+
+
+def _js_tool(folder: Path) -> str:
+    return next((tool for lock, tool in _JS_LOCKS if (folder / lock).is_file()), "npm")
+
+
 def _npm_steps(repo: Path, rel: str) -> list[Step]:
-    steps = [Step("npm install", rel, "install")]
+    tool = _js_tool((repo / rel).parent)
+    steps = [Step(f"{tool} install", rel, "install")]
     try:
         scripts = json.loads((repo / rel).read_text(encoding="utf-8")).get("scripts") or {}
     except (ValueError, OSError, AttributeError):
         scripts = {}
     for name in _NPM_SCRIPTS:
         if name in scripts:
-            cmd = "npm start" if name == "start" else f"npm run {name}"
+            cmd = f"{tool} start" if name == "start" else f"{tool} run {name}"
             steps.append(Step(cmd, rel, "test" if name == "test" else "run"))
     return steps
 

@@ -59,7 +59,8 @@ def test_image_keeps_tool_caches_in_writable_tmp():
     from pathlib import Path
 
     dockerfile = (Path(__file__).parents[3] / "sandbox" / "Dockerfile").read_text()
-    for setting in ("PIP_NO_CACHE_DIR=1", "XDG_CACHE_HOME=/tmp/", "npm_config_cache=/tmp/"):
+    for setting in ("PIP_NO_CACHE_DIR=1", "XDG_CACHE_HOME=/tmp/", "npm_config_cache=/tmp/",
+                    "npm_config_store_dir=/tmp/", "YARN_CACHE_FOLDER=/tmp/"):
         assert setting in dockerfile
     assert "PYTHONDONTWRITEBYTECODE=1" in dockerfile
 

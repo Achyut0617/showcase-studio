@@ -293,3 +293,18 @@ def test_setup_warns_when_the_run_was_simulated(tmp_path):
         {"simulated": True, "reason": "not run: docker is not installed", "steps": []}))
     page = render_setup(load_analysis(tmp_path))
     assert "**Not verified:** not run: docker is not installed" in page
+
+
+def test_setup_steps_use_the_package_manager_of_the_lock_file(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    pkg = json.dumps({"scripts": {"dev": "vite", "test": "vitest"}})
+    a = _analysis_with(tmp_path, {
+        "package.json": pkg, "pnpm-lock.yaml": "lockfileVersion: 9\n",
+        "web/package.json": pkg, "web/yarn.lock": "# yarn\n",
+    })
+    cmds = [s.command for s in setup_steps(a)]
+    assert cmds == [
+        "pnpm install", "pnpm run dev", "pnpm run test",
+        "(cd web && yarn install)", "(cd web && yarn run dev)", "(cd web && yarn run test)",
+    ]
