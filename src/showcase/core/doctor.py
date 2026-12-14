@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import shutil
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 from showcase.agents.runner.availability import DEFAULT_IMAGE, Readiness, sandbox_ready
+from showcase.core.settings import llm_model
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,9 @@ def run_checks(
     sandbox: Callable[[str], Readiness] = sandbox_ready,
     version: tuple[int, int] = sys.version_info[:2],
     image: str = DEFAULT_IMAGE,
+    environ: Mapping[str, str] | None = None,
 ) -> list[Check]:
+    environ = os.environ if environ is None else environ
     py = f"{version[0]}.{version[1]}"
     box = sandbox(image)
     return [
@@ -41,6 +45,10 @@ def run_checks(
               "install git"),
         Check("sandbox", box.ok, f"runs projects for real ({box.reason})", box.fix,
               required=False),
+        Check("llm", bool(environ.get("GEMINI_API_KEY", "").strip()),
+              f"writes the project brief with Gemini ({llm_model(environ)})",
+              "get a free key at https://aistudio.google.com/apikey and add "
+              "GEMINI_API_KEY=<key> to .env", required=False),
         Check("ffmpeg", bool(which("ffmpeg")), "reads phone recordings (.m4a .mp3 .opus)",
               "Windows: winget install Gyan.FFmpeg, Ubuntu: sudo apt install ffmpeg",
               required=False),

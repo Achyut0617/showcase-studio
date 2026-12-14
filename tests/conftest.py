@@ -1,5 +1,16 @@
 import pytest
 
+_LLM_SETTINGS = ("GEMINI_API_KEY", "SHOWCASE_LLM_PROVIDER", "SHOWCASE_LLM_MODEL",
+                 "SHOWCASE_LLM_PRICE_IN", "SHOWCASE_LLM_PRICE_OUT")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch):
+    """Tests never reach a real model: ignore the developer's .env and LLM variables."""
+    for name in _LLM_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("showcase.cli.load_env_file", lambda *a, **k: [])
+
 
 @pytest.fixture
 def sample_source(tmp_path):

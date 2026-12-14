@@ -10,6 +10,9 @@ services:
   showcase:
     build: .
     image: showcase-studio:latest
+    env_file:  # GEMINI_API_KEY and other settings; fine if there is no .env yet
+      - path: .env
+        required: false
     volumes:
       - ./jobs:/data/jobs
       - ./voice-samples:/data/voice-samples

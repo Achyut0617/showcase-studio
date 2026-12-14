@@ -8,8 +8,8 @@ in the author's own (cloned) voice — published only after the author approves 
 > The orchestrator, job folder, resumable pipeline, approval gate and Docker sandbox are in
 > place. The `analyze` stage fetches the project and writes `ingest.json` (file tree,
 > languages, manifests, sensitive files) and `code_map.json` (symbols, dependency graph,
-> Python call graph, entry points, hub modules). With an LLM configured it also writes
-> `brief.json` / `brief.md`; until the provider is chosen (decision D-001) that step is
+> Python call graph, entry points, hub modules). With a Gemini API key in `.env` it also
+> writes `brief.json` / `brief.md` (see [The LLM](#the-llm)); without one that step is
 > skipped. The `write_docs` stage turns that analysis into `docs/README.md`, `SETUP.md`,
 > `ARCHITECTURE.md` and `TUTORIAL.md`. Anything only the LLM brief could say is left as a
 > visible `TODO (author)`. The `run` stage tries the install, run and test commands inside
@@ -104,6 +104,33 @@ stage names explicitly are passed in, and `/tmp` is a size-limited tmpfs, 512m b
 ```bash
 docker build -t showcase-sandbox:base sandbox/
 ```
+
+## The LLM
+
+Decision D-001: plain Python with no agent framework, calling Google's Gemini API on the
+free tier. Every agent goes through `core/llm.py`, so the provider is one adapter class
+(`core/gemini.py`, standard library only).
+
+```bash
+cp .env.example .env            # then put your key after GEMINI_API_KEY=
+showcase doctor                 # the `llm` line turns ok once the key is found
+```
+
+Get a free key at https://aistudio.google.com/apikey. `showcase` reads `./.env` on start;
+a variable already set in your shell wins over the file. With Docker, `docker compose`
+passes `.env` in too.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | (none) | without it the brief is skipped and every other step still runs |
+| `SHOWCASE_LLM_MODEL` | `gemini-3.5-flash-lite` | any Gemini model name |
+| `SHOWCASE_LLM_PRICE_IN` / `_OUT` | from a built-in table | paid-tier USD per million tokens, only for models not in the table |
+
+Free-tier calls cost nothing. The usage log (`logs/llm_usage.jsonl` in each job) still
+records the paid-tier price, so the $1-per-job cap keeps working if billing is ever
+switched on. Rate-limited or busy replies are retried up to three times, waiting as long
+as Google asks. On the free tier Google may use what you send to improve its products,
+so think twice before analysing code that has to stay private.
 
 ## The run stage
 

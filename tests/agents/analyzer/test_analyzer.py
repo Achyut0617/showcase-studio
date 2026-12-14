@@ -99,3 +99,28 @@ def test_analyze_fails_after_second_bad_reply(tmp_path, sample_source):
     with pytest.raises(BriefError):
         AnalyzeStage(llm=FakeLLM(["nope", "still nope"])).run(job)
     assert not (job.path / "brief.json").exists()
+
+
+def test_analyze_writes_brief_through_the_gemini_adapter(tmp_path, sample_source):
+    from showcase.core.gemini import GeminiClient, HttpReply
+
+    sent = []
+
+    def transport(url, headers, body, timeout):
+        sent.append(json.loads(body))
+        reply = {
+            "candidates": [{"content": {"parts": [{"text": json.dumps(BRIEF)}]},
+                            "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 2000, "candidatesTokenCount": 400},
+            "modelVersion": "gemini-3.5-flash-lite",
+        }
+        return HttpReply(200, {}, json.dumps(reply).encode())
+
+    job = make_job(sample_source, tmp_path)
+    AnalyzeStage(llm=GeminiClient("k", transport=transport, sleep=lambda s: None)).run(job)
+    brief = json.loads((job.path / "brief.json").read_text())
+    assert brief["name"] == "NearbyConnect" and brief["model"] == "gemini-3.5-flash-lite"
+    assert sent[0]["generationConfig"] == {"maxOutputTokens": 4096}
+    assert "Analyzer" in sent[0]["systemInstruction"]["parts"][0]["text"]
+    log = (job.path / "logs" / "analyze.log").read_text()
+    assert "brief: written by gemini-3.5-flash-lite, spent $0.0016" in log

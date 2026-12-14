@@ -32,7 +32,7 @@ class AnalyzeStage:
     ) -> None:
         self._fetch = fetch
         self._max_file_bytes = max_file_bytes
-        self._llm = llm  # None until the provider is chosen (D-001): brief is skipped
+        self._llm = llm  # None when no API key is set: brief is skipped
         self._budget_usd = budget_usd
 
     def run(self, job: Job) -> None:
@@ -73,7 +73,7 @@ class AnalyzeStage:
                 f"{', '.join(scan['sensitive_files'])}"
             )
         if self._llm is None:
-            lines.append("brief: skipped - no LLM provider configured yet (D-001)")
+            lines.append("brief: skipped - no LLM configured (set GEMINI_API_KEY in .env)")
         else:
             usage = UsageLog.for_job(job.path, self._budget_usd)
             brief = generate_brief(job.path, repo, record, code_map, self._llm, usage)

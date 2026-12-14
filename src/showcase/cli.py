@@ -17,6 +17,7 @@ from showcase.core.doctor import report_json as doctor_json
 from showcase.core.doctor import run_checks
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
+from showcase.core.settings import load_env_file
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
 from showcase.voice_capture import commands as voice
 
@@ -194,6 +195,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_env_file()  # ./.env fills in settings the environment does not already set
     args = _parser().parse_args(argv)
     final = None
     try:

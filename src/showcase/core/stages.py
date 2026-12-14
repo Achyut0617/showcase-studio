@@ -9,6 +9,7 @@ from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.docs.writer import WriteDocsStage
 from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
+from showcase.core.settings import llm_from_env
 
 STAGE_ORDER: tuple[str, ...] = (
     "analyze",
@@ -61,7 +62,7 @@ class PublishStage(StubStage):
 
 def default_stages() -> list[Stage]:
     real: dict[str, Stage] = {
-        "analyze": AnalyzeStage(),
+        "analyze": AnalyzeStage(llm=llm_from_env()),  # None without GEMINI_API_KEY
         "write_docs": WriteDocsStage(),
         "run": RunStage(),
         "publish": PublishStage("publish"),

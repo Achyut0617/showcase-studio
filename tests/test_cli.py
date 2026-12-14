@@ -311,3 +311,26 @@ def test_doctor_json(capsys, monkeypatch):
     monkeypatch.setattr(cli, "run_checks", lambda: [Check("git", False, "", "install git")])
     assert main(["doctor", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["healthy"] is False
+
+
+def test_default_stages_use_gemini_only_when_a_key_is_set(monkeypatch):
+    from showcase.core.gemini import GeminiClient
+    from showcase.core.stages import default_stages
+
+    analyze = default_stages()[0]
+    assert analyze.name == "analyze" and analyze._llm is None
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert isinstance(default_stages()[0]._llm, GeminiClient)
+
+
+def test_main_reads_settings_from_dot_env(tmp_path, monkeypatch, capsys):
+    from showcase import cli
+    from showcase.core import settings
+
+    monkeypatch.setattr(cli, "load_env_file", settings.load_env_file)
+    monkeypatch.setenv("SHOWCASE_JOBS_DIR", "")  # so the undo removes what .env sets
+    monkeypatch.delenv("SHOWCASE_JOBS_DIR")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("SHOWCASE_JOBS_DIR=from-dotenv\n")
+    assert main(["list"]) == 0
+    assert "no jobs in from-dotenv" in capsys.readouterr().out

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### LLM (D-001)
+- Gemini adapter (`core/gemini.py`): the analyze stage writes `brief.json` / `brief.md`
+  once `GEMINI_API_KEY` is in `.env`. Default model `gemini-3.5-flash-lite`, set with
+  `SHOWCASE_LLM_MODEL`. Standard library only; the key goes in a header, never the URL
+  or an error message. Busy and rate-limited replies are retried, honouring Google's
+  retry delay. Thinking tokens count as output in the cost log.
+- `showcase` reads `./.env` on start (shell variables win), so `SHOWCASE_JOBS_DIR` and
+  the other settings in `.env.example` now work without exporting them.
+- `showcase doctor` has an `llm` line; `docker compose` passes `.env` to the app.
+
 ### Run stage
 - JavaScript projects install and run with pnpm, yarn or bun when that is their lock
   file, and with `npm ci` when they have a `package-lock.json`. The sandbox image now
