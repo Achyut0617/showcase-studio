@@ -28,6 +28,9 @@ _TOKENS = re.compile(
     r"|GOCSPX-[A-Za-z0-9_-]{28}"             # Google OAuth client secret
     r"|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}"   # Shopify access tokens
     r"|pypi-AgE[A-Za-z0-9_-]{60,}"           # PyPI / TestPyPI upload tokens
+    r"|gsk_[A-Za-z0-9]{48,}"                 # Groq API key
+    r"|r8_[A-Za-z0-9]{37}"                   # Replicate API token
+    r"|dapi[a-f0-9]{32}(?:-\d+)?"            # Databricks personal access token
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )

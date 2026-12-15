@@ -24,6 +24,10 @@ from showcase.agents.runner.redact import MASK, redact
     "shpat_" + "c0ffee12" * 4,
     "pypi-AgEIcHlwaS5vcmc" + "CJGFiYzEyMy1kZWY0" * 6,
     "pypi-AgENdGVzdC5weXBpLm9yZw" + "Ix_-Ab12" * 8,
+    "gsk_" + "Wq3Rt7Yp" * 6 + "Zx90",
+    "r8_" + "Ab3dEf6hIj" * 3 + "Kl9mNo1",
+    "dapi" + "0123456789abcdef" * 2,
+    "dapi" + "fedcba9876543210" * 2 + "-2",
 ])
 def test_known_token_shapes_are_masked(secret):
     out = redact(f"using {secret} now")
@@ -97,3 +101,8 @@ def test_twine_log_masks_a_pypi_token_but_not_a_bare_prefix():
     token = "pypi-AgEIcHlwaS5vcmc" + "Q" * 70
     out = redact(f"Uploading with token {token}\nUsing pypi-AgE short")
     assert token not in out and "pypi-AgE short" in out
+
+
+def test_ai_platform_key_prefixes_alone_are_not_masked():
+    text = "set gsk_ in .env; see r8_ docs; dapi is the prefix"
+    assert redact(text) == text
