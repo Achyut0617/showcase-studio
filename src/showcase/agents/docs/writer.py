@@ -144,7 +144,7 @@ _SIMPLE_STEPS = {
     "environment.yml": ("conda env create -f environment.yml", None),
     "go.mod": ("go mod download", "go run ."),
     "Cargo.toml": ("cargo build", "cargo run"),
-    "pom.xml": ("mvn package", None),
+    "pom.xml": ("./mvnw package", None),
     "build.gradle": ("./gradlew build", None),
     "build.gradle.kts": ("./gradlew build", None),
     "CMakeLists.txt": ("cmake -S . -B build && cmake --build build", None),
@@ -218,7 +218,7 @@ def _pyproject_steps(repo: Path, rel: str) -> list[Step]:
 
 # build tool -> the wrapper script a project may commit next to its build file. The
 # wrapper pins the tool's version; without one, the installed tool is called directly.
-_WRAPPERS = (("./gradlew ", "gradlew", "gradle "),)
+_WRAPPERS = (("./gradlew ", "gradlew", "gradle "), ("./mvnw ", "mvnw", "mvn "))
 
 
 def _with_wrapper(folder: Path, command: str | None) -> str | None:

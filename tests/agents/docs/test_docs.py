@@ -368,3 +368,12 @@ def test_nested_gradle_project_looks_for_the_wrapper_in_its_own_folder(tmp_path)
 
     a = _analysis_with(tmp_path, {"app/build.gradle": "\n", "app/gradlew": "#!/bin/sh\n"})
     assert [s.command for s in setup_steps(a)] == ["(cd app && ./gradlew build)"]
+
+
+def test_maven_uses_mvnw_when_the_project_ships_it(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    plain = _analysis_with(tmp_path / "a", {"pom.xml": "<project/>\n"})
+    assert [s.command for s in setup_steps(plain)] == ["mvn package"]
+    wrapped = _analysis_with(tmp_path / "b", {"pom.xml": "<project/>\n", "mvnw": "#!/bin/sh\n"})
+    assert [s.command for s in setup_steps(wrapped)] == ["./mvnw package"]
