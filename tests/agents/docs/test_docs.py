@@ -351,3 +351,20 @@ def test_compose_yml_is_a_setup_step_like_compose_yaml(tmp_path):
 
     a = _analysis_with(tmp_path, {"compose.yml": "services: {}\n"})
     assert [(s.command, s.kind) for s in setup_steps(a)] == [("docker compose up", "run")]
+
+
+def test_gradle_uses_the_wrapper_only_when_the_project_has_one(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    without = _analysis_with(tmp_path / "a", {"build.gradle": "\n"})
+    assert [s.command for s in setup_steps(without)] == ["gradle build"]
+    with_wrapper = _analysis_with(tmp_path / "b", {"build.gradle.kts": "\n",
+                                                   "gradlew": "#!/bin/sh\n"})
+    assert [s.command for s in setup_steps(with_wrapper)] == ["./gradlew build"]
+
+
+def test_nested_gradle_project_looks_for_the_wrapper_in_its_own_folder(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {"app/build.gradle": "\n", "app/gradlew": "#!/bin/sh\n"})
+    assert [s.command for s in setup_steps(a)] == ["(cd app && ./gradlew build)"]

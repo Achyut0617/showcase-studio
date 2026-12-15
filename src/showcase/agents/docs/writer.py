@@ -216,6 +216,18 @@ def _pyproject_steps(repo: Path, rel: str) -> list[Step]:
     return steps
 
 
+# build tool -> the wrapper script a project may commit next to its build file. The
+# wrapper pins the tool's version; without one, the installed tool is called directly.
+_WRAPPERS = (("./gradlew ", "gradlew", "gradle "),)
+
+
+def _with_wrapper(folder: Path, command: str | None) -> str | None:
+    for prefix, script, plain in _WRAPPERS:
+        if command and command.startswith(prefix) and not (folder / script).is_file():
+            return plain + command[len(prefix):]
+    return command
+
+
 def setup_steps(analysis: Analysis) -> list[Step]:
     """Install / run / test commands backed by a manifest; root manifests first."""
     manifests = sorted(analysis.ingest.get("manifests", []), key=lambda m: (m.count("/"), m))
@@ -230,6 +242,7 @@ def setup_steps(analysis: Analysis) -> list[Step]:
             continue  # a nested Dockerfile is usually a helper image, not how to run the project
         elif name in _SIMPLE_STEPS:
             install, run = _SIMPLE_STEPS[name]
+            install = _with_wrapper(analysis.repo / folder, install)
             found = [Step(c, rel, k) for c, k in ((install, "install"), (run, "run")) if c]
         else:
             continue
