@@ -31,8 +31,9 @@ def parse_env_text(text: str) -> dict[str, str]:
         key, value = key.strip(), value.strip()
         if not key.isidentifier():
             continue
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
+        if value[:1] in ("\"", "'") and value.find(value[0], 1) > 0:
+            # quoted: the value ends at the closing quote; a comment may follow it
+            value = value[1:value.find(value[0], 1)]
         elif " #" in value:  # unquoted value: a trailing comment is not part of it
             value = value.split(" #", 1)[0].rstrip()
         out[key] = value

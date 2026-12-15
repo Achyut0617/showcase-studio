@@ -69,3 +69,8 @@ def test_bad_settings_are_clear_errors():
 def test_provider_name_is_case_insensitive():
     assert isinstance(llm_from_env({"SHOWCASE_LLM_PROVIDER": "Gemini", "GEMINI_API_KEY": "k"}),
                       GeminiClient)
+
+
+def test_a_comment_after_a_quoted_value_is_not_part_of_it():
+    env = parse_env_text('A="abc" # note\nB=\'x y\'  # c\nD="has # inside"\nE="unclosed\n')
+    assert env == {"A": "abc", "B": "x y", "D": "has # inside", "E": '"unclosed'}
