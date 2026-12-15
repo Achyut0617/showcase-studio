@@ -341,3 +341,9 @@ def test_more_ecosystem_manifests_found(project, manifest):
 def test_more_secret_files_flagged(project, name, sensitive):
     write(project, name, "x\n")
     assert (name in scan_tree(project)["sensitive_files"]) is sensitive
+
+
+def test_compose_yml_counts_as_a_manifest():
+    from showcase.agents.analyzer.ingest import MANIFESTS
+
+    assert "compose.yml" in MANIFESTS

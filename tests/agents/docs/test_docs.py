@@ -344,3 +344,10 @@ def test_setup_steps_for_swift_zig_elixir_and_julia(tmp_path, manifest, expected
 
     a = _analysis_with(tmp_path, {manifest: "\n"})
     assert [s.command for s in setup_steps(a)] == expected
+
+
+def test_compose_yml_is_a_setup_step_like_compose_yaml(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {"compose.yml": "services: {}\n"})
+    assert [(s.command, s.kind) for s in setup_steps(a)] == [("docker compose up", "run")]

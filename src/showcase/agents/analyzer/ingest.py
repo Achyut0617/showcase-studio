@@ -91,7 +91,7 @@ MANIFESTS = frozenset(
         "package.json", "pyproject.toml", "requirements.txt", "setup.py", "setup.cfg",
         "Pipfile", "environment.yml", "pom.xml", "build.gradle", "build.gradle.kts",
         "Cargo.toml", "go.mod", "CMakeLists.txt", "Makefile", "platformio.ini",
-        "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml",
+        "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "compose.yml",
         "Gemfile", "composer.json", "pubspec.yaml", "*.csproj", "*.sln",
         "mix.exs", "Project.toml", "build.zig", "deno.json", "deno.jsonc", "Package.swift",
         "dune-project", "*.cabal", "*.gemspec", "*.nimble",

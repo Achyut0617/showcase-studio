@@ -160,9 +160,10 @@ _SIMPLE_STEPS = {
     "docker-compose.yml": (None, "docker compose up"),
     "docker-compose.yaml": (None, "docker compose up"),
     "compose.yaml": (None, "docker compose up"),
+    "compose.yml": (None, "docker compose up"),
 }
 _CONTAINER_FILES = frozenset({"Dockerfile", "docker-compose.yml", "docker-compose.yaml",
-                              "compose.yaml"})
+                              "compose.yaml", "compose.yml"})
 _NPM_SCRIPTS = ("dev", "start", "build", "test")
 
 
