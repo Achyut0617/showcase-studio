@@ -31,6 +31,9 @@ _TOKENS = re.compile(
     r"|gsk_[A-Za-z0-9]{48,}"                 # Groq API key
     r"|r8_[A-Za-z0-9]{37}"                   # Replicate API token
     r"|dapi[a-f0-9]{32}(?:-\d+)?"            # Databricks personal access token
+    r"|\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b"      # Telegram bot token
+    r"|lin_api_[A-Za-z0-9]{40}"              # Linear API key
+    r"|ntn_[A-Za-z0-9]{46}"                  # Notion integration token
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )

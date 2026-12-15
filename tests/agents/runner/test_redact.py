@@ -28,6 +28,9 @@ from showcase.agents.runner.redact import MASK, redact
     "r8_" + "Ab3dEf6hIj" * 3 + "Kl9mNo1",
     "dapi" + "0123456789abcdef" * 2,
     "dapi" + "fedcba9876543210" * 2 + "-2",
+    "123456789:AA" + "Hd3Kf8_-Lm2Np5Qr7St9Vw1Xy4Za6Bc0D",
+    "lin_api_" + "Q1w2E3r4T5" * 4,
+    "ntn_" + "Ab1Cd2Ef3G" * 4 + "h4Ij5K",
 ])
 def test_known_token_shapes_are_masked(secret):
     out = redact(f"using {secret} now")
@@ -105,4 +108,9 @@ def test_twine_log_masks_a_pypi_token_but_not_a_bare_prefix():
 
 def test_ai_platform_key_prefixes_alone_are_not_masked():
     text = "set gsk_ in .env; see r8_ docs; dapi is the prefix"
+    assert redact(text) == text
+
+
+def test_a_clock_time_or_port_is_not_taken_for_a_telegram_token():
+    text = "listening on 127.0.0.1:8080 at 2026-12-15 21:40:04, build 20261215:AAbc"
     assert redact(text) == text
