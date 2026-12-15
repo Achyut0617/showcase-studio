@@ -389,3 +389,15 @@ def test_a_failed_run_says_which_stage_stopped_and_how_to_resume(tmp_path, monke
     out = capsys.readouterr().out
     assert "status: failed" in out
     assert "next: fix what stopped analyze" in out and "showcase resume" in out
+
+
+def test_stages_json_lists_each_stage_with_its_kind(capsys):
+    import json
+
+    from showcase.core.stages import STAGE_ORDER
+
+    assert main(["stages", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert [s["name"] for s in data] == list(STAGE_ORDER)
+    assert {s["kind"] for s in data} <= {"agent", "stub", "gate"}
+    assert data[-1] == {"name": "publish", "kind": "gate"}

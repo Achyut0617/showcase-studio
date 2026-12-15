@@ -146,16 +146,22 @@ def _list_jobs(jobs_dir: Path) -> None:
         print(f"  {job.path.name:<40} {state:<28} {job.total_seconds():>7.1f}s{approved}")
 
 
-def _list_stages() -> None:
+def _stage_kind(stage: object) -> str:
+    if isinstance(stage, PublishStage):
+        return "gate"
+    return "stub" if isinstance(stage, StubStage) else "agent"
+
+
+def _list_stages(as_json: bool = False) -> None:
     """Print the pipeline in order and whether each agent is built yet."""
-    for i, stage in enumerate(default_stages(), start=1):
-        if isinstance(stage, PublishStage):
-            kind = "gate (needs approval)"
-        elif isinstance(stage, StubStage):
-            kind = "stub"
-        else:
-            kind = "agent"
-        print(f"  {i:>2}. {stage.name:<15} {kind}")
+    stages = default_stages()
+    if as_json:
+        print(json.dumps([{"name": s.name, "kind": _stage_kind(s)} for s in stages], indent=2))
+        return
+    for i, stage in enumerate(stages, start=1):
+        kind = _stage_kind(stage)
+        label = "gate (needs approval)" if kind == "gate" else kind
+        print(f"  {i:>2}. {stage.name:<15} {label}")
 
 
 def _default_jobs_dir() -> Path:
@@ -176,7 +182,8 @@ def _parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="list jobs and where each one stopped")
     ls.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     ls.add_argument("--json", action="store_true", help="print the jobs as a JSON list")
-    sub.add_parser("stages", help="show the pipeline's stages in order and which are built")
+    stg = sub.add_parser("stages", help="show the pipeline's stages in order and which are built")
+    stg.add_argument("--json", action="store_true", help="print the stages as a JSON list")
     doc = sub.add_parser("doctor", help="check what this machine has and what to install")
     doc.add_argument("--json", action="store_true", help="print the checks as JSON")
     for name, help_text in (
@@ -216,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 _list_jobs(args.jobs_dir)
         elif args.command == "stages":
-            _list_stages()
+            _list_stages(args.json)
         elif args.command == "doctor":
             if args.json:
                 data, healthy = doctor_json(run_checks())
