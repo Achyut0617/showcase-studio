@@ -11,8 +11,13 @@
 - `showcase` reads `./.env` on start (shell variables win), so `SHOWCASE_JOBS_DIR` and
   the other settings in `.env.example` now work without exporting them.
 - `showcase doctor` has an `llm` line; `docker compose` passes `.env` to the app.
+- `GOOGLE_API_KEY` works when `GEMINI_API_KEY` is not set (the Gemini key still wins).
+- A comment after a quoted `.env` value (`KEY="abc" # note`) is no longer read as part
+  of the value.
 
 ### Run stage
+- Also masked: PyPI and TestPyPI upload tokens, Groq, Replicate, Databricks, Telegram
+  bot, Linear and Notion tokens.
 - JavaScript projects install and run with pnpm, yarn or bun when that is their lock
   file, and with `npm ci` when they have a `package-lock.json`. The sandbox image now
   includes pnpm and yarn.
@@ -37,6 +42,8 @@
 - Flagged as sensitive: AWS `credentials`, `.vault-token`, `.terraformrc`, `.keytab`.
 
 ### Docs
+- SETUP.md runs `./gradlew` and `./mvnw` only when the project ships that wrapper, and
+  calls `gradle` or `mvn` otherwise. `compose.yml` is read like `compose.yaml`.
 - SETUP.md has steps for Swift (`Package.swift`), Zig (`build.zig`), Elixir (`mix.exs`)
   and Julia (`Project.toml`) projects, and finds Poetry's `[tool.poetry.scripts]`.
 - A GitHub or GitLab branch or file page link (`.../tree/dev`) clones that branch and
@@ -48,6 +55,11 @@
 
 ### Commands
 - `showcase list --json` and `showcase doctor --json`.
+- `showcase stages --json`. `status --json` and `list --json` say whether a job
+  `finished` and list its `failed_stages`; `doctor --json` lists `missing_required` and
+  `optional_off`.
+- A failed run names the stage that stopped, its log and the resume command.
+- `make check` runs ruff and the tests, as CI does.
 - `make list`, `make stages` and `make status JOB=...`.
 
 ### Voice capture

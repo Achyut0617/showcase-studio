@@ -81,10 +81,14 @@ Run only part of the pipeline, or re-run part of a job:
 showcase run <repo> --until write_docs                      # stop once the docs are written
 showcase resume jobs/<job> --until record                   # carry on, stop again after record
 showcase reset jobs/<job> --from write_docs                 # re-open write_docs and every later stage
-showcase status jobs/<job> --json                           # stages, next stage, time, approval as JSON
+showcase status jobs/<job> --json                           # stages, finished, failed_stages, approval
 showcase list --json                                        # every job as a JSON list
-showcase doctor --json                                      # the checks as JSON (exit 1 if one is missing)
+showcase stages --json                                      # each stage with its kind: agent, stub, gate
+showcase doctor --json                                      # checks, missing_required, optional_off
 ```
+
+`make check` runs what CI runs (ruff, then the tests) before you push. When a run fails,
+`showcase` names the stage that stopped, points at its log and gives the resume command.
 
 A link copied from the browser works too: `showcase run
 https://github.com/<user>/<repo>/tree/dev` clones the `dev` branch and names the job after
@@ -122,7 +126,7 @@ passes `.env` in too.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | (none) | without it the brief is skipped and every other step still runs |
+| `GEMINI_API_KEY` | (none) | without it the brief is skipped and every other step still runs; `GOOGLE_API_KEY` is read when it is empty |
 | `SHOWCASE_LLM_MODEL` | `gemini-3.5-flash-lite` | any Gemini model name |
 | `SHOWCASE_LLM_PRICE_IN` / `_OUT` | from a built-in table | paid-tier USD per million tokens, only for models not in the table |
 
