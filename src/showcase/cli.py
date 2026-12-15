@@ -59,6 +59,8 @@ def _status_json(job: Job) -> str:
             "created_at": job.created_at,
             "stages": {n: job.stages.get(n, {"status": "pending"}) for n in STAGE_ORDER},
             "next_stage": job.next_stage(STAGE_ORDER),
+            "finished": job.next_stage(STAGE_ORDER) is None,
+            "failed_stages": [n for n in STAGE_ORDER if job.status_of(n) == "failed"],
             "total_seconds": job.total_seconds(),
             "approval": approval,
             "run": _run_summary(job),

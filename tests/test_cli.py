@@ -334,3 +334,37 @@ def test_main_reads_settings_from_dot_env(tmp_path, monkeypatch, capsys):
     (tmp_path / ".env").write_text("SHOWCASE_JOBS_DIR=from-dotenv\n")
     assert main(["list"]) == 0
     assert "no jobs in from-dotenv" in capsys.readouterr().out
+
+
+def test_status_json_says_whether_the_job_finished_or_failed(tmp_path, monkeypatch, capsys,
+                                                            sample_source):
+    import json
+
+    from showcase import cli
+    from showcase.core.stages import StubStage, default_stages
+
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "ok")])
+    ok_dir = str(next((tmp_path / "ok").iterdir()))
+    main(["approve", ok_dir])
+    main(["resume", ok_dir])
+    capsys.readouterr()
+    main(["status", ok_dir, "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["finished"] is True and data["failed_stages"] == []
+
+    class Boom(StubStage):
+        def run(self, job):
+            raise RuntimeError("boom")
+
+    def broken():
+        stages = default_stages()
+        stages[0] = Boom("analyze")
+        return stages
+
+    monkeypatch.setattr(cli, "default_stages", broken)
+    main(["run", sample_source, "--jobs-dir", str(tmp_path / "bad")])
+    bad_dir = str(next((tmp_path / "bad").iterdir()))
+    capsys.readouterr()
+    main(["status", bad_dir, "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["finished"] is False and data["failed_stages"] == ["analyze"]
