@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor list stages status test lint fix docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
+.PHONY: help install doctor list stages status test lint fix check docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -27,6 +27,8 @@ lint:            ## check code style
 
 fix:             ## fix what ruff can fix by itself
 	ruff check . --fix
+
+check: lint test ## what CI runs: lint, then all tests
 
 docker:          ## build the app image and the sandbox image
 	docker compose build
