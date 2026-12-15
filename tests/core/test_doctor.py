@@ -53,3 +53,14 @@ def test_llm_check_ok_with_a_key_and_never_prints_it():
 def test_llm_check_accepts_google_api_key():
     text, _ = report(checks(env={"GOOGLE_API_KEY": "g-key"}))
     assert "[ok      ] llm" in text and "g-key" not in text
+
+
+def test_json_report_lists_what_is_missing_by_name():
+    from showcase.core.doctor import report_json
+
+    data, healthy = report_json(checks(tools=("ffmpeg",), modules=(), env={}))
+    assert not healthy
+    assert data["missing_required"] == ["git"]
+    assert data["optional_off"] == ["llm", "numpy", "deepfilter"]
+    full, _ = report_json(checks())
+    assert full["missing_required"] == [] and full["optional_off"] == []

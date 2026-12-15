@@ -83,5 +83,7 @@ def report_json(checks: list[Check]) -> tuple[dict, bool]:
     healthy = all(c.ok for c in checks if c.required)
     return {
         "healthy": healthy,
+        "missing_required": [c.name for c in checks if not c.ok and c.required],
+        "optional_off": [c.name for c in checks if not c.ok and not c.required],
         "checks": [{**asdict(c), "label": c.label} for c in checks],
     }, healthy
