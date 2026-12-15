@@ -48,3 +48,8 @@ def test_llm_check_ok_with_a_key_and_never_prints_it():
     text, _ = report(checks(env={"GEMINI_API_KEY": "secret-123"}))
     assert "[ok      ] llm" in text and "gemini-3.5-flash-lite" in text
     assert "secret-123" not in text
+
+
+def test_llm_check_accepts_google_api_key():
+    text, _ = report(checks(env={"GOOGLE_API_KEY": "g-key"}))
+    assert "[ok      ] llm" in text and "g-key" not in text

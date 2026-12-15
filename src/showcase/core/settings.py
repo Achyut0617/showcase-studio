@@ -76,6 +76,13 @@ def llm_model(environ: Mapping[str, str] | None = None) -> str:
     return environ.get("SHOWCASE_LLM_MODEL", "").strip() or DEFAULT_MODEL
 
 
+def llm_api_key(environ: Mapping[str, str] | None = None) -> str:
+    """GEMINI_API_KEY, or GOOGLE_API_KEY (the name Google's own SDKs read) when unset."""
+    environ = os.environ if environ is None else environ
+    return (environ.get("GEMINI_API_KEY", "").strip()
+            or environ.get("GOOGLE_API_KEY", "").strip())
+
+
 def llm_from_env(environ: Mapping[str, str] | None = None) -> LLMClient | None:
     """The configured model client, or None when no API key is set."""
     environ = os.environ if environ is None else environ
@@ -84,7 +91,7 @@ def llm_from_env(environ: Mapping[str, str] | None = None) -> LLMClient | None:
         raise ValueError(
             f"unknown SHOWCASE_LLM_PROVIDER {provider!r}; expected one of {', '.join(PROVIDERS)}"
         )
-    key = environ.get("GEMINI_API_KEY", "").strip()
+    key = llm_api_key(environ)
     if not key:
         return None
     return GeminiClient(key, model=llm_model(environ), price=_price(environ))

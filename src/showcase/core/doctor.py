@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 from showcase.agents.runner.availability import DEFAULT_IMAGE, Readiness, sandbox_ready
-from showcase.core.settings import llm_model
+from showcase.core.settings import llm_api_key, llm_model
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ def run_checks(
               "install git"),
         Check("sandbox", box.ok, f"runs projects for real ({box.reason})", box.fix,
               required=False),
-        Check("llm", bool(environ.get("GEMINI_API_KEY", "").strip()),
+        Check("llm", bool(llm_api_key(environ)),
               f"writes the project brief with Gemini ({llm_model(environ)})",
               "get a free key at https://aistudio.google.com/apikey and add "
               "GEMINI_API_KEY=<key> to .env", required=False),
