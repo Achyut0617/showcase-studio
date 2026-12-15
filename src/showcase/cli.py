@@ -64,14 +64,21 @@ def _status_json(job: Job) -> str:
             "created_at": job.created_at,
             "stages": {n: job.stages.get(n, {"status": "pending"}) for n in STAGE_ORDER},
             "next_stage": job.next_stage(STAGE_ORDER),
-            "finished": job.next_stage(STAGE_ORDER) is None,
-            "failed_stages": [n for n in STAGE_ORDER if job.status_of(n) == "failed"],
+            **_progress(job),
             "total_seconds": job.total_seconds(),
             "approval": approval,
             "run": _run_summary(job),
         },
         indent=2,
     )
+
+
+def _progress(job: Job) -> dict:
+    """Whether every stage is done, and which stages failed, in pipeline order."""
+    return {
+        "finished": job.next_stage(STAGE_ORDER) is None,
+        "failed_stages": [n for n in STAGE_ORDER if job.status_of(n) == "failed"],
+    }
 
 
 def _run_summary(job: Job) -> dict | None:
@@ -123,6 +130,7 @@ def _list_json(jobs_dir: Path) -> str:
             "project": job.project_name,
             "created_at": job.created_at,
             "next_stage": job.next_stage(STAGE_ORDER),
+            **_progress(job),
             "total_seconds": job.total_seconds(),
             "approved": (job.path / "publish" / APPROVAL_FILE).is_file(),
         })

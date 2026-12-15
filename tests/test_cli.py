@@ -105,6 +105,7 @@ def test_list_json(tmp_path, capsys, sample_source):
     good = next(e for e in entries if "error" not in e)
     assert good["project"] == "nearbyconnect"
     assert good["next_stage"] == "publish" and good["approved"] is False
+    assert good["finished"] is False and good["failed_stages"] == []
     assert any(e["job"].endswith("broken") and "error" in e for e in entries)
 
 
