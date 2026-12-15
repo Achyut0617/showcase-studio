@@ -368,3 +368,24 @@ def test_status_json_says_whether_the_job_finished_or_failed(tmp_path, monkeypat
     main(["status", bad_dir, "--json"])
     data = json.loads(capsys.readouterr().out)
     assert data["finished"] is False and data["failed_stages"] == ["analyze"]
+
+
+def test_a_failed_run_says_which_stage_stopped_and_how_to_resume(tmp_path, monkeypatch, capsys,
+                                                                 sample_source):
+    from showcase import cli
+    from showcase.core.stages import StubStage, default_stages
+
+    class Boom(StubStage):
+        def run(self, job):
+            raise RuntimeError("boom")
+
+    def broken():
+        stages = default_stages()
+        stages[0] = Boom("analyze")
+        return stages
+
+    monkeypatch.setattr(cli, "default_stages", broken)
+    assert main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")]) == 1
+    out = capsys.readouterr().out
+    assert "status: failed" in out
+    assert "next: fix what stopped analyze" in out and "showcase resume" in out

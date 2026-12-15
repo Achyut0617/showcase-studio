@@ -42,6 +42,11 @@ def _print_status(job: Job, final: str | None = None) -> None:
             print(f"next: showcase approve {job.path}  then  showcase resume {job.path}")
         elif final == "stopped":
             print(f"next: showcase resume {job.path}  to run the remaining stages")
+        elif final == "failed":
+            failed = next((n for n in STAGE_ORDER if job.status_of(n) == "failed"), None)
+            log = job.path / "logs" / f"{failed}.log"
+            where = f" (log: {log})" if failed and log.is_file() else ""
+            print(f"next: fix what stopped {failed}{where}, then showcase resume {job.path}")
 
 
 def _status_json(job: Job) -> str:
