@@ -22,6 +22,8 @@ from showcase.agents.runner.redact import MASK, redact
     "dop_v1_" + "0f" * 32,
     "GOCSPX-" + "Ab1_" * 7,
     "shpat_" + "c0ffee12" * 4,
+    "pypi-AgEIcHlwaS5vcmc" + "CJGFiYzEyMy1kZWY0" * 6,
+    "pypi-AgENdGVzdC5weXBpLm9yZw" + "Ix_-Ab12" * 8,
 ])
 def test_known_token_shapes_are_masked(secret):
     out = redact(f"using {secret} now")
@@ -89,3 +91,9 @@ def test_hyphenated_header_and_flag_names_are_masked():
 def test_webhook_urls_keep_the_host_but_lose_the_secret_path(url, kept):
     out = redact(f"posting to {url} ok")
     assert out == f"posting to {kept}{MASK} ok"
+
+
+def test_twine_log_masks_a_pypi_token_but_not_a_bare_prefix():
+    token = "pypi-AgEIcHlwaS5vcmc" + "Q" * 70
+    out = redact(f"Uploading with token {token}\nUsing pypi-AgE short")
+    assert token not in out and "pypi-AgE short" in out

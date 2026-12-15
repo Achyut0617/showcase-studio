@@ -27,6 +27,7 @@ _TOKENS = re.compile(
     r"|do[opr]_v1_[a-f0-9]{64}"              # DigitalOcean tokens
     r"|GOCSPX-[A-Za-z0-9_-]{28}"             # Google OAuth client secret
     r"|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}"   # Shopify access tokens
+    r"|pypi-AgE[A-Za-z0-9_-]{60,}"           # PyPI / TestPyPI upload tokens
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"  # JWT
     r")"
 )
