@@ -4,7 +4,9 @@ Each step is its own `docker run`. The time limit is enforced inside the
 container with coreutils `timeout`, so a project that never exits (a web
 server, say) is stopped there and no orphan container is left behind. Python
 packages go to /work/.pyuser, on the mounted input folder, so what the install
-step put there is still present for the run and test steps.
+step put there is still present for the run and test steps. The project itself
+sits in /work/repo, so a ``.pyuser`` folder of its own is /work/repo/.pyuser and
+can never mix with ours.
 """
 
 from __future__ import annotations

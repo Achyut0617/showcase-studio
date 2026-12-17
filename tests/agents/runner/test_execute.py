@@ -89,3 +89,14 @@ def test_steps_ask_tools_for_plain_quiet_output(tmp_path):
 def test_home_is_the_writable_tmpfs(tmp_path):
     args = step_args(step(), tmp_path, "img", SandboxLimits(user="1001:121"), 60)
     assert "HOME=/tmp" in args
+
+
+def test_our_pyuser_is_outside_the_project(tmp_path):
+    """A project that ships its own .pyuser folder cannot clash with the install target."""
+    (tmp_path / "repo" / ".pyuser").mkdir(parents=True)
+    args = step_args(step("install", "pip install -r requirements.txt"), tmp_path, "img",
+                     SandboxLimits(), 60)
+    script = args[-1]
+    assert script.startswith("cd /work/repo && ")
+    assert "PYTHONUSERBASE=/work/.pyuser" in args
+    assert not "/work/.pyuser".startswith("/work/repo/")
