@@ -84,3 +84,8 @@ def test_steps_ask_tools_for_plain_quiet_output(tmp_path):
     env = {args[i + 1] for i, a in enumerate(args) if a in ("-e", "--env")}
     for setting in ("NO_COLOR=1", "PIP_DISABLE_PIP_VERSION_CHECK=1", "npm_config_fund=false"):
         assert setting in env
+
+
+def test_home_is_the_writable_tmpfs(tmp_path):
+    args = step_args(step(), tmp_path, "img", SandboxLimits(user="1001:121"), 60)
+    assert "HOME=/tmp" in args

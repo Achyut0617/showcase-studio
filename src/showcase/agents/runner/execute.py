@@ -28,6 +28,9 @@ STEP_ENV = {
     "PYTHONUSERBASE": "/work/.pyuser",
     "PIP_USER": "1",
     "PATH": "/work/.pyuser/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    # A uid from the host has no home folder in the image, and the root filesystem is
+    # read-only, so npm, git and pip would fail writing ~/. Point HOME at the tmpfs.
+    "HOME": "/tmp",
     "CI": "1",  # many tools skip prompts and spinners when they see this
     "NO_COLOR": "1",
     # Quieter logs: no "new pip available", npm funding or audit notices, no prompts.
