@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor list stages status test lint fix check docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
+.PHONY: help install doctor list stages status test lint fix check e2e docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -29,6 +29,9 @@ fix:             ## fix what ruff can fix by itself
 	ruff check . --fix
 
 check: lint test ## what CI runs: lint, then all tests
+
+e2e: sandbox      ## run a tiny project in the real sandbox (needs Docker)
+	SHOWCASE_E2E=1 pytest -q -s tests/e2e
 
 docker:          ## build the app image and the sandbox image
 	docker compose build
