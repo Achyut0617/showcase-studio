@@ -24,17 +24,17 @@ Goal: the `run` stage tries the project for real in the sandbox and writes
 - [x] `showcase status` (and `--json`) shows whether the run was real or simulated.
 - [x] `showcase doctor` lists what is installed and the fix for what is not.
 
-## Open — check on the first real run
-- **Bind-mount ownership on Linux.** The container runs as `runner` (uid 1000). If the
-  job folder belongs to another uid, `npm install` / `pip install --user` cannot write to
-  `/work`. Docker Desktop (Windows/macOS) is not affected. Options: create the job's
-  `input/` with mode 0777, or pass `--user $(id -u):$(id -g)`. Log as E-00x if it bites.
-- **End-to-end CI job.** After the above, add a CI job that builds the sandbox image and
-  runs the stage on a tiny `package.json` project, asserting `simulated: false`.
-- **Install isolation.** Python installs go to `/work/.pyuser` on the job's input folder;
-  check that a project's own `.pyuser` name cannot clash.
-- **Ports.** With the network off, a server cannot be reached from the host. The Recorder
-  (S2b) will need a per-job internal network instead of `--network none` for the run step.
+## Hardening (17 Dec 2026)
+- [x] **Bind-mount ownership on Linux.** The container runs as the job folder's uid:gid
+      (`sandbox_user`), never root; Docker Desktop keeps `runner`. `HOME=/tmp`.
+- [x] **End-to-end CI job.** `sandbox-e2e` builds the image and runs a tiny `package.json`
+      project, asserting `simulated: false` (`tests/e2e`, `make e2e`).
+- [x] **Install isolation.** The project lives in `/work/repo`, so its own `.pyuser` is
+      `/work/repo/.pyuser` and cannot clash with `/work/.pyuser` (tested).
+- [x] **Ports.** `SHOWCASE_RUN_NETWORK=job` gives the steps a per-job `--internal` network,
+      removed afterwards. The Recorder (S2b) joins it to reach the server.
+- [x] **Locked Python installs.** `uv sync --frozen` / `poetry install`; uv and Poetry in
+      the image.
 
 ## Next (S2b — Record)
 Demo planner (`demo_script.json`) from the brief + run report, then terminal recording

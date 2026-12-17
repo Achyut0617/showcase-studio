@@ -16,6 +16,17 @@
   of the value.
 
 ### Run stage
+- On Linux the sandbox runs as the owner of the job folder, so `npm install` and
+  `pip install --user` can write to it when your uid is not 1000. Root is refused;
+  `run_report.json` names the `user`.
+- Steps get `HOME=/tmp`, so a uid with no home in the image can still write caches.
+- `SHOWCASE_RUN_NETWORK=job`: steps share a private `--internal` network for the job,
+  removed afterwards, so a server the run step starts can be reached. Default `none`.
+- `SHOWCASE_RUN_TIMEOUT` must be 1 to 3600 seconds; a typo is refused with its name.
+- Python projects with `uv.lock` install with `uv sync --frozen`, with `poetry.lock`
+  with `poetry install`; their scripts run through `uv run` / `poetry run`. The sandbox
+  image now includes uv and Poetry.
+- CI builds the sandbox and runs a tiny Node project in it for real (`make e2e` locally).
 - Also masked: PyPI and TestPyPI upload tokens, Groq, Replicate, Databricks, Telegram
   bot, Linear and Notion tokens.
 - JavaScript projects install and run with pnpm, yarn or bun when that is their lock

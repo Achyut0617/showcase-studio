@@ -141,11 +141,18 @@ so think twice before analysing code that has to stay private.
 `run` tries the project for real, using only commands a manifest gives (`package.json`,
 `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml` ...): up to two install steps,
 then one run step, then one test step. JavaScript projects use the package manager their
-lock file belongs to (pnpm, yarn or bun; `npm ci` for a `package-lock.json`). Each step is
-its own sandboxed container:
+lock file belongs to (pnpm, yarn or bun; `npm ci` for a `package-lock.json`), and Python
+projects with a `uv.lock` or `poetry.lock` install with `uv sync --frozen` or
+`poetry install` and run their scripts through `uv run` or `poetry run`. Each step is its
+own sandboxed container:
 
-- install steps may use the network to download packages; run and test steps never can;
-- each step has a time limit (`SHOWCASE_RUN_TIMEOUT`, 300 s); a run step still going at
+- install steps may use the network to download packages; run and test steps never reach
+  the internet. With `SHOWCASE_RUN_NETWORK=job` they share a private internal network
+  (`showcase-<job>`, removed afterwards), so a server the run step starts can be reached;
+- on Linux the container runs as the owner of the job folder (never root), so installs
+  can write to it whatever your uid is; on Windows and macOS it runs as `runner`.
+  `run_report.json` records the `user` and `network`;
+- each step has a time limit (`SHOWCASE_RUN_TIMEOUT`, 1 to 3600 s, default 300); a run step still going at
   the limit counts as **started**, since most servers never exit;
 - a failed install stops the rest; Docker, board-flashing and `flutter run` commands are
   listed as "not tried" with the reason;
