@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,6 +38,26 @@ class SandboxLimits:
             raise ValueError(f"user must be a name or uid:gid, got {self.user!r}")
         if self.user in {"root", "0"} or str(self.user).startswith("0:"):
             raise ValueError("the sandbox never runs as root")
+
+
+def sandbox_user(folder: Path, platform: str = sys.platform) -> str:
+    """Who the container runs as, so it can write to the bind-mounted job folder.
+
+    On Linux a bind mount keeps the host's numeric owners, so the image's
+    ``runner`` (uid 1000) cannot write to a job folder owned by anyone else and
+    ``npm install`` or ``pip install --user`` fail. Running as the folder's own
+    uid:gid fixes that. A folder owned by root keeps ``runner``: the sandbox
+    never runs as root. Docker Desktop (Windows, macOS) maps owners itself.
+    """
+    if platform != "linux":
+        return DEFAULT_USER
+    try:
+        st = Path(folder).stat()
+    except OSError:
+        return DEFAULT_USER
+    if st.st_uid == 0:
+        return DEFAULT_USER
+    return f"{st.st_uid}:{st.st_gid}"
 
 
 def docker_run_args(

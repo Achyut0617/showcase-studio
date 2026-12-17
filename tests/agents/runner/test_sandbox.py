@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from showcase.agents.runner.sandbox import SandboxLimits, docker_run_args
+from showcase.agents.runner.sandbox import SandboxLimits, docker_run_args, sandbox_user
 
 
 def pairs(args):
@@ -123,3 +123,26 @@ def test_user_can_be_a_uid_and_gid(tmp_path):
 def test_root_and_odd_users_are_refused(user):
     with pytest.raises(ValueError):
         SandboxLimits(user=user)
+
+
+def test_sandbox_user_is_runner_off_linux(tmp_path):
+    assert sandbox_user(tmp_path, platform="darwin") == "runner"
+    assert sandbox_user(tmp_path, platform="win32") == "runner"
+
+
+def test_sandbox_user_on_linux_is_the_folder_owner(tmp_path, monkeypatch):
+    class St:
+        st_uid, st_gid = 1001, 121
+    monkeypatch.setattr(Path, "stat", lambda self, **kw: St())
+    assert sandbox_user(tmp_path, platform="linux") == "1001:121"
+
+
+def test_sandbox_user_never_takes_root_from_the_folder(tmp_path, monkeypatch):
+    class St:
+        st_uid, st_gid = 0, 0
+    monkeypatch.setattr(Path, "stat", lambda self, **kw: St())
+    assert sandbox_user(tmp_path, platform="linux") == "runner"
+
+
+def test_sandbox_user_for_a_missing_folder_is_runner(tmp_path):
+    assert sandbox_user(tmp_path / "gone", platform="linux") == "runner"
