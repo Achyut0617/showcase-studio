@@ -16,7 +16,7 @@ from showcase.agents.docs.writer import load_analysis
 from showcase.agents.runner.availability import DEFAULT_IMAGE, sandbox_ready
 from showcase.agents.runner.execute import run_step
 from showcase.agents.runner.plan import plan_run
-from showcase.agents.runner.sandbox import SandboxLimits
+from showcase.agents.runner.sandbox import SandboxLimits, sandbox_user
 from showcase.core.job import Job
 
 RUN_REPORT = "run_report.json"
@@ -44,7 +44,7 @@ class RunStage:
     def __init__(self, image: str | None = None, limits: SandboxLimits | None = None,
                  timeout_s: int | None = None, ready=sandbox_ready, step_runner=run_step) -> None:
         self._image = image or os.environ.get("SHOWCASE_SANDBOX_IMAGE") or DEFAULT_IMAGE
-        self._limits = limits or SandboxLimits()
+        self._limits = limits  # None: decided per job, from who owns its folder
         self._timeout_s = timeout_s or int(os.environ.get("SHOWCASE_RUN_TIMEOUT") or 300)
         self._ready = ready
         self._run_step = step_runner
@@ -57,6 +57,8 @@ class RunStage:
             "plan": plan.to_dict(),
             "steps": [],
         }
+        limits = self._limits or SandboxLimits(user=sandbox_user(job.path / "input"))
+        report["user"] = limits.user
         readiness = self._ready(self._image)
         if plan.empty:
             worked, reason = False, "no manifest says how to run this project"
@@ -70,7 +72,7 @@ class RunStage:
                     report["steps"].append({"command": step.command, "kind": step.kind,
                                             "status": "skipped", "why": "install failed"})
                     continue
-                result = self._run_step(step, job.path / "input", self._image, self._limits,
+                result = self._run_step(step, job.path / "input", self._image, limits,
                                         self._timeout_s).to_dict()
                 report["steps"].append(result)
                 install_failed = step.kind == "install" and result["status"] != "ok"

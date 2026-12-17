@@ -103,3 +103,25 @@ def test_image_and_timeout_come_from_the_environment(job, monkeypatch):
     RunStage(ready=ready, step_runner=step_runner).run(job)
     assert seen == {"image": "my-sandbox:1", "timeout": 42}
     assert report(job)["image"] == "my-sandbox:1"
+
+
+def test_report_names_the_container_user(job, monkeypatch):
+    give_project(job, GO)
+    monkeypatch.setattr("showcase.agents.runner.stage.sandbox_user", lambda _p: "1001:121")
+    seen = []
+
+    def step_runner(step, input_dir, image, limits, timeout_s):
+        seen.append(limits.user)
+        return StepResult(step.command, step.kind, "ok", 0, 1.0, "", "")
+
+    RunStage(ready=ready, step_runner=step_runner).run(job)
+    assert report(job)["user"] == "1001:121"
+    assert set(seen) == {"1001:121"}
+
+
+def test_limits_given_to_the_stage_keep_their_user(job):
+    from showcase.agents.runner.sandbox import SandboxLimits
+    give_project(job, GO)
+    RunStage(ready=ready, step_runner=scripted({}),
+             limits=SandboxLimits(user="runner")).run(job)
+    assert report(job)["user"] == "runner"
