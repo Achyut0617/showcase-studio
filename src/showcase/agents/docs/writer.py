@@ -202,8 +202,16 @@ def _npm_steps(repo: Path, rel: str) -> list[Step]:
     return steps
 
 
+# Python lock file -> (install that keeps to the lock, prefix that runs inside its venv).
+# Plain pip would ignore the lock and resolve every version afresh.
+_PY_LOCKS = (("uv.lock", "uv sync --frozen", "uv run "),)
+
+
 def _pyproject_steps(repo: Path, rel: str) -> list[Step]:
-    steps = [Step("pip install -e .", rel, "install")]
+    folder = (repo / rel).parent
+    install, prefix = next(((i, p) for lock, i, p in _PY_LOCKS if (folder / lock).is_file()),
+                           ("pip install -e .", ""))
+    steps = [Step(install, rel, "install")]
     try:
         data = tomllib.loads((repo / rel).read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, OSError):
@@ -212,7 +220,7 @@ def _pyproject_steps(repo: Path, rel: str) -> list[Step]:
     scripts = (data.get("project", {}).get("scripts")
                or data.get("tool", {}).get("poetry", {}).get("scripts") or {})
     for name in sorted(scripts):
-        steps.append(Step(f"{name} --help", rel, "run"))
+        steps.append(Step(f"{prefix}{name} --help", rel, "run"))
     return steps
 
 

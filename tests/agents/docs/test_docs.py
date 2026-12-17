@@ -377,3 +377,33 @@ def test_maven_uses_mvnw_when_the_project_ships_it(tmp_path):
     assert [s.command for s in setup_steps(plain)] == ["mvn package"]
     wrapped = _analysis_with(tmp_path / "b", {"pom.xml": "<project/>\n", "mvnw": "#!/bin/sh\n"})
     assert [s.command for s in setup_steps(wrapped)] == ["./mvnw package"]
+
+
+def test_uv_lock_installs_what_it_pinned(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "pyproject.toml": '[project]\nname="x"\n[project.scripts]\nserve = "x.app:run"\n',
+        "uv.lock": "version = 1\n",
+    })
+    assert [s.command for s in setup_steps(a)] == ["uv sync --frozen", "uv run serve --help"]
+
+
+def test_uv_lock_in_a_subfolder(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "api/pyproject.toml": '[project]\nname="api"\n',
+        "api/uv.lock": "version = 1\n",
+    })
+    assert [s.command for s in setup_steps(a)] == ["(cd api && uv sync --frozen)"]
+
+
+def test_uv_lock_next_to_another_pyproject_does_not_count(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "pyproject.toml": '[project]\nname="x"\n',
+        "tools/uv.lock": "version = 1\n",
+    })
+    assert [s.command for s in setup_steps(a)] == ["pip install -e ."]
