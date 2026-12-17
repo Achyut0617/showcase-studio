@@ -41,6 +41,18 @@ def _verdict(results: list[dict]) -> tuple[bool, str]:
     return False, "no manifest says how to run this project"
 
 
+def _timeout_from_env() -> int:
+    """SHOWCASE_RUN_TIMEOUT in whole seconds; a typo fails here, not mid-run."""
+    raw = (os.environ.get("SHOWCASE_RUN_TIMEOUT") or "300").strip()
+    try:
+        seconds = int(raw)
+    except ValueError:
+        raise ValueError(f"SHOWCASE_RUN_TIMEOUT must be whole seconds, got {raw!r}") from None
+    if not 1 <= seconds <= 3600:
+        raise ValueError(f"SHOWCASE_RUN_TIMEOUT must be 1 to 3600 seconds, got {seconds}")
+    return seconds
+
+
 class RunStage:
     name = "run"
 
@@ -49,7 +61,7 @@ class RunStage:
                  network_mode: str | None = None, network=job_network) -> None:
         self._image = image or os.environ.get("SHOWCASE_SANDBOX_IMAGE") or DEFAULT_IMAGE
         self._limits = limits  # None: decided per job, from who owns its folder
-        self._timeout_s = timeout_s or int(os.environ.get("SHOWCASE_RUN_TIMEOUT") or 300)
+        self._timeout_s = timeout_s or _timeout_from_env()
         self._ready = ready
         self._run_step = step_runner
         # "none" (default): steps after install see no network at all. "job": they share

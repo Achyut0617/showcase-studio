@@ -172,3 +172,15 @@ def test_job_network_falls_back_to_none(job):
 def test_unknown_network_mode_is_refused():
     with pytest.raises(ValueError, match="none or job"):
         RunStage(network_mode="host")
+
+
+@pytest.mark.parametrize("raw", ["5m", "0", "-3", "99999"])
+def test_bad_run_timeout_is_refused_clearly(monkeypatch, raw):
+    monkeypatch.setenv("SHOWCASE_RUN_TIMEOUT", raw)
+    with pytest.raises(ValueError, match="SHOWCASE_RUN_TIMEOUT"):
+        RunStage()
+
+
+def test_run_timeout_from_env(monkeypatch):
+    monkeypatch.setenv("SHOWCASE_RUN_TIMEOUT", " 120 ")
+    assert RunStage()._timeout_s == 120
