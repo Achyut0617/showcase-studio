@@ -125,3 +125,50 @@ def test_limits_given_to_the_stage_keep_their_user(job):
     RunStage(ready=ready, step_runner=scripted({}),
              limits=SandboxLimits(user="runner")).run(job)
     assert report(job)["user"] == "runner"
+
+
+def fake_network(name="showcase-test"):
+    used = []
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def network(job_name):
+        used.append(job_name)
+        yield name
+
+    network.used = used
+    return network
+
+
+def test_default_network_is_none(job, monkeypatch):
+    monkeypatch.delenv("SHOWCASE_RUN_NETWORK", raising=False)
+    give_project(job, GO)
+    net = fake_network()
+    RunStage(ready=ready, step_runner=scripted({}), network=net).run(job)
+    assert report(job)["network"] == "none" and net.used == []
+
+
+def test_job_network_is_shared_by_the_steps(job):
+    give_project(job, GO)
+    net, seen = fake_network("showcase-nc"), []
+
+    def step_runner(step, input_dir, image, limits, timeout_s):
+        seen.append(limits.network_name)
+        return StepResult(step.command, step.kind, "ok", 0, 1.0, "", "")
+
+    RunStage(ready=ready, step_runner=step_runner, network_mode="job", network=net).run(job)
+    assert report(job)["network"] == "showcase-nc"
+    assert net.used == [job.path.name] and set(seen) == {"showcase-nc"}
+
+
+def test_job_network_falls_back_to_none(job):
+    give_project(job, GO)
+    RunStage(ready=ready, step_runner=scripted({}), network_mode="job",
+             network=fake_network(None)).run(job)
+    assert report(job)["network"] == "none"
+
+
+def test_unknown_network_mode_is_refused():
+    with pytest.raises(ValueError, match="none or job"):
+        RunStage(network_mode="host")

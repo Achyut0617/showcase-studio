@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import nullcontext
+from dataclasses import replace
 from datetime import datetime
 
 from showcase.agents.docs.writer import load_analysis
 from showcase.agents.runner.availability import DEFAULT_IMAGE, sandbox_ready
 from showcase.agents.runner.execute import run_step
+from showcase.agents.runner.network import job_network
 from showcase.agents.runner.plan import plan_run
 from showcase.agents.runner.sandbox import SandboxLimits, sandbox_user
 from showcase.core.job import Job
@@ -42,12 +45,20 @@ class RunStage:
     name = "run"
 
     def __init__(self, image: str | None = None, limits: SandboxLimits | None = None,
-                 timeout_s: int | None = None, ready=sandbox_ready, step_runner=run_step) -> None:
+                 timeout_s: int | None = None, ready=sandbox_ready, step_runner=run_step,
+                 network_mode: str | None = None, network=job_network) -> None:
         self._image = image or os.environ.get("SHOWCASE_SANDBOX_IMAGE") or DEFAULT_IMAGE
         self._limits = limits  # None: decided per job, from who owns its folder
         self._timeout_s = timeout_s or int(os.environ.get("SHOWCASE_RUN_TIMEOUT") or 300)
         self._ready = ready
         self._run_step = step_runner
+        # "none" (default): steps after install see no network at all. "job": they share
+        # a private internal network, so a server the run step starts can be reached.
+        mode = (network_mode or os.environ.get("SHOWCASE_RUN_NETWORK") or "none").lower()
+        if mode not in {"none", "job"}:
+            raise ValueError(f"SHOWCASE_RUN_NETWORK must be none or job, got {mode!r}")
+        self._network_mode = mode
+        self._network = network
 
     def run(self, job: Job) -> None:
         plan = plan_run(load_analysis(job.path))
@@ -66,23 +77,31 @@ class RunStage:
             worked, reason = False, f"not run: {readiness.reason}"
             report["fix"] = readiness.fix
         else:
-            install_failed = False
-            for step in plan.steps:
-                if install_failed:
-                    report["steps"].append({"command": step.command, "kind": step.kind,
-                                            "status": "skipped", "why": "install failed"})
-                    continue
-                result = self._run_step(step, job.path / "input", self._image, limits,
-                                        self._timeout_s).to_dict()
-                report["steps"].append(result)
-                install_failed = step.kind == "install" and result["status"] != "ok"
-            worked, reason = _verdict([s for s in report["steps"] if s["status"] != "skipped"])
-            if install_failed:
-                worked, reason = False, "the install step failed, so nothing else was run"
+            with (self._network(job.path.name) if self._network_mode == "job"
+                  else nullcontext(None)) as net:
+                report["network"] = net or "none"
+                if net:
+                    limits = replace(limits, network_name=net)
+                worked, reason = self._run_steps(job, plan, limits, report)
         report.update(simulated=not worked, reason=reason,
                       total_seconds=round(sum(s.get("seconds", 0) for s in report["steps"]), 2))
         (job.path / RUN_REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
         self._log(job, report)
+
+    def _run_steps(self, job: Job, plan, limits: SandboxLimits, report: dict) -> tuple[bool, str]:
+        install_failed = False
+        for step in plan.steps:
+            if install_failed:
+                report["steps"].append({"command": step.command, "kind": step.kind,
+                                        "status": "skipped", "why": "install failed"})
+                continue
+            result = self._run_step(step, job.path / "input", self._image, limits,
+                                    self._timeout_s).to_dict()
+            report["steps"].append(result)
+            install_failed = step.kind == "install" and result["status"] != "ok"
+        if install_failed:
+            return False, "the install step failed, so nothing else was run"
+        return _verdict([s for s in report["steps"] if s["status"] != "skipped"])
 
     def _log(self, job: Job, report: dict) -> None:
         lines = [f"run: {'SIMULATED' if report['simulated'] else 'ran for real'} - "
