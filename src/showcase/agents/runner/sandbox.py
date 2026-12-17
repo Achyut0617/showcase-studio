@@ -7,6 +7,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+_NETWORK_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _MEMORY = re.compile(r"[1-9][0-9]*[bkmg]?", re.IGNORECASE)
 # A user name, or uid[:gid] as numbers. Never root: untrusted code must not run as 0.
@@ -23,6 +24,7 @@ class SandboxLimits:
     read_only: bool = True  # root filesystem; /tmp stays writable as a tmpfs
     tmp_size: str = "512m"  # size of the writable /tmp tmpfs
     user: str = DEFAULT_USER  # "runner" (uid 1000 in the image) or "uid:gid"
+    network_name: str | None = None  # a docker network to join when network is off
 
     def __post_init__(self) -> None:
         # Catch typos here: docker would otherwise fail late, or treat 0 as "no limit".
@@ -38,6 +40,10 @@ class SandboxLimits:
             raise ValueError(f"user must be a name or uid:gid, got {self.user!r}")
         if self.user in {"root", "0"} or str(self.user).startswith("0:"):
             raise ValueError("the sandbox never runs as root")
+        if self.network_name is not None and (
+                not _NETWORK_NAME.fullmatch(self.network_name)
+                or self.network_name in {"host", "bridge", "none"}):
+            raise ValueError(f"network_name must be a job network, got {self.network_name!r}")
 
 
 def sandbox_user(folder: Path, platform: str = sys.platform) -> str:
@@ -77,7 +83,9 @@ def docker_run_args(
     """
     args = ["docker", "run", "--rm"]
     if not limits.network:
-        args += ["--network", "none"]
+        # A job network is created --internal: containers on it reach each other, not
+        # the internet, so the Recorder can reach a server the run step started.
+        args += ["--network", limits.network_name or "none"]
     if limits.read_only:
         args += ["--read-only", "--tmpfs", f"/tmp:rw,size={limits.tmp_size}"]
     for name, value in (env or {}).items():

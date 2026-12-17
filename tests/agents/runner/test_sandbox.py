@@ -146,3 +146,20 @@ def test_sandbox_user_never_takes_root_from_the_folder(tmp_path, monkeypatch):
 
 def test_sandbox_user_for_a_missing_folder_is_runner(tmp_path):
     assert sandbox_user(tmp_path / "gone", platform="linux") == "runner"
+
+
+def test_a_job_network_replaces_none(tmp_path):
+    args = docker_run_args("img", tmp_path, ["true"], SandboxLimits(network_name="showcase-job1"))
+    assert ("--network", "showcase-job1") in pairs(args)
+    assert ("--network", "none") not in pairs(args)
+
+
+def test_full_network_ignores_the_job_network(tmp_path):
+    limits = SandboxLimits(network=True, network_name="showcase-job1")
+    assert "--network" not in docker_run_args("img", tmp_path, ["true"], limits)
+
+
+@pytest.mark.parametrize("name", ["host", "bridge", "none", "", "-x", "a b"])
+def test_host_and_odd_networks_are_refused(name):
+    with pytest.raises(ValueError):
+        SandboxLimits(network_name=name)
