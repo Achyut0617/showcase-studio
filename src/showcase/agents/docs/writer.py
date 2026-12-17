@@ -204,7 +204,8 @@ def _npm_steps(repo: Path, rel: str) -> list[Step]:
 
 # Python lock file -> (install that keeps to the lock, prefix that runs inside its venv).
 # Plain pip would ignore the lock and resolve every version afresh.
-_PY_LOCKS = (("uv.lock", "uv sync --frozen", "uv run "),)
+_PY_LOCKS = (("uv.lock", "uv sync --frozen", "uv run "),
+             ("poetry.lock", "poetry install", "poetry run "))
 
 
 def _pyproject_steps(repo: Path, rel: str) -> list[Step]:

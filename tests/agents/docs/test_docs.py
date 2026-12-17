@@ -407,3 +407,25 @@ def test_uv_lock_next_to_another_pyproject_does_not_count(tmp_path):
         "tools/uv.lock": "version = 1\n",
     })
     assert [s.command for s in setup_steps(a)] == ["pip install -e ."]
+
+
+def test_poetry_lock_installs_with_poetry(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "pyproject.toml": '[tool.poetry]\nname="x"\n[tool.poetry.scripts]\n'
+                          'serve = "x.app:run"\n',
+        "poetry.lock": "# lock\n",
+    })
+    assert [s.command for s in setup_steps(a)] == ["poetry install", "poetry run serve --help"]
+
+
+def test_uv_lock_wins_over_poetry_lock(tmp_path):
+    from showcase.agents.docs.writer import setup_steps
+
+    a = _analysis_with(tmp_path, {
+        "pyproject.toml": '[project]\nname="x"\n',
+        "uv.lock": "version = 1\n",
+        "poetry.lock": "# old\n",
+    })
+    assert [s.command for s in setup_steps(a)] == ["uv sync --frozen"]
