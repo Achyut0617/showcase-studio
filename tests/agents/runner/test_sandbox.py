@@ -107,3 +107,19 @@ def test_no_env_means_no_env_flags(tmp_path):
 def test_bad_env_names_are_rejected(tmp_path, name):
     with pytest.raises(ValueError):
         docker_run_args("img", tmp_path, ["true"], env={name: "x"})
+
+
+def test_runs_as_runner_by_default(tmp_path):
+    args = docker_run_args("img", tmp_path, ["true"])
+    assert args[args.index("--user") + 1] == "runner"
+
+
+def test_user_can_be_a_uid_and_gid(tmp_path):
+    args = docker_run_args("img", tmp_path, ["true"], SandboxLimits(user="1001:121"))
+    assert args[args.index("--user") + 1] == "1001:121"
+
+
+@pytest.mark.parametrize("user", ["root", "0", "0:0", "1000:", "a b", "--privileged"])
+def test_root_and_odd_users_are_refused(user):
+    with pytest.raises(ValueError):
+        SandboxLimits(user=user)
