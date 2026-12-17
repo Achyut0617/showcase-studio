@@ -42,6 +42,8 @@ jobs:
       - run: docker build -t showcase-sandbox:base sandbox/
       - name: Runs as non-root
         run: test "$(docker run --rm showcase-sandbox:base whoami)" = "runner"
+      - name: Has uv and Poetry for locked Python projects
+        run: docker run --rm showcase-sandbox:base sh -c "uv --version && poetry --version"
   app-image:
     runs-on: ubuntu-latest
     steps:

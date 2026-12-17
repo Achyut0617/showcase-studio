@@ -8,6 +8,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g --no-fund --no-audit pnpm yarn \
     && npm cache clean --force \
+    && pip install --no-cache-dir uv poetry \
     && useradd --create-home --uid 1000 runner
 
 # The root filesystem is read-only at run time and only /tmp is writable, so
@@ -20,7 +21,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     npm_config_cache=/tmp/.npm \
     npm_config_update_notifier=false \
     npm_config_store_dir=/tmp/.pnpm-store \
-    YARN_CACHE_FOLDER=/tmp/.yarn
+    YARN_CACHE_FOLDER=/tmp/.yarn \
+    UV_CACHE_DIR=/tmp/.uv-cache \
+    UV_LINK_MODE=copy \
+    POETRY_CACHE_DIR=/tmp/.poetry \
+    POETRY_VIRTUALENVS_IN_PROJECT=true \
+    POETRY_NO_INTERACTION=1
 
 WORKDIR /work
 USER runner
