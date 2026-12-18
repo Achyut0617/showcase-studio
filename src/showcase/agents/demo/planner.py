@@ -24,6 +24,18 @@ def _strings(value) -> list[str]:
     return [s for s in (_text(v) for v in value) if s]
 
 
+def _repo_files(a: Analysis) -> set[str]:
+    return {f["path"] for f in a.ingest.get("files", []) if isinstance(f, dict) and "path" in f}
+
+
+def _first_known(paths, known: set[str]) -> str | None:
+    """The first path that really is in the repo, so a shot never points at nothing."""
+    for p in paths if isinstance(paths, list) else []:
+        if isinstance(p, str) and p in known:
+            return p
+    return None
+
+
 def intro_chapter(a: Analysis) -> Chapter:
     """Title card with the project name, then its one-liner and problem when known."""
     brief = a.brief or {}
@@ -35,6 +47,41 @@ def intro_chapter(a: Analysis) -> Chapter:
     source = "brief.json" if len(shots) > 1 else "ingest.json"
     return Chapter("intro", f"What {a.name} is", "say what the project does and for whom",
                    1, source, shots)
+
+
+def architecture_chapter(a: Analysis, max_parts: int = 4) -> Chapter | None:
+    """How it is built: the import diagram, then one code shot per main part.
+
+    Parts come from the brief's architecture list; without one, from the code
+    map's hub modules. A part whose files are not in the repo is skipped.
+    """
+    known = _repo_files(a)
+    shots: list[Shot] = []
+    if a.code_map.get("dependencies"):
+        shots.append(Shot("diagram", "how the modules import each other"))
+    parts = (a.brief or {}).get("architecture")
+    source = "brief.json"
+    if isinstance(parts, list) and parts:
+        for part in parts:
+            if not isinstance(part, dict):
+                continue
+            path = _first_known(part.get("files"), known)
+            name = _text(part.get("component"))
+            if path and name:
+                role = _text(part.get("role"))
+                shots.append(Shot("code", f"{name}: {role}" if role else name, path=path))
+    else:
+        source = "code_map.json"
+        for hub in a.code_map.get("summary", {}).get("hubs", []):
+            if isinstance(hub, dict) and hub.get("path") in known:
+                shots.append(Shot("code", f"{hub['path']}, used by many modules",
+                                  path=hub["path"]))
+    code = [s for s in shots if s.kind == "code"][:max_parts]
+    shots = [s for s in shots if s.kind != "code"] + code
+    if not shots:
+        return None
+    return Chapter("architecture", "How it is built", "show the main parts and how they connect",
+                   3, source, shots)
 
 
 def outro_chapter(a: Analysis) -> Chapter:
@@ -55,5 +102,6 @@ def plan_demo(a: Analysis) -> DemoScript:
         reason = "the run stage has not tried the project"
     else:
         reason = _text(report.get("reason")) if simulated else None
-    chapters = [intro_chapter(a), outro_chapter(a)]
+    middle = [architecture_chapter(a)]
+    chapters = [intro_chapter(a), *[c for c in middle if c], outro_chapter(a)]
     return DemoScript(a.name, simulated, reason, chapters)
