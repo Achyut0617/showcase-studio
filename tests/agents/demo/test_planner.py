@@ -1,5 +1,6 @@
 from showcase.agents.demo.planner import (
     architecture_chapter,
+    entry_chapter,
     intro_chapter,
     outro_chapter,
     plan_demo,
@@ -70,3 +71,26 @@ def test_architecture_is_capped(make_analysis):
     parts = [{"component": f"P{i}", "files": [f"p{i}.py"]} for i in range(6)]
     a = make_analysis(brief={"architecture": parts}, files=[f"p{i}.py" for i in range(6)])
     assert len(architecture_chapter(a, max_parts=4).shots) == 4
+
+
+def test_entry_points_from_the_brief(make_analysis):
+    ch = entry_chapter(make_analysis(brief=BRIEF))
+    assert [(s.path, s.what) for s in ch.shots] == [("app/main.py", "starts the web server")]
+
+
+def test_entry_points_from_the_code_map_skip_missing_and_repeats(make_analysis):
+    cm = {"summary": {"entry_points": [{"path": "app/main.py", "why": "has __main__"},
+                                       {"path": "app/main.py", "why": "again"},
+                                       {"path": "nope.py", "why": "gone"}]}}
+    ch = entry_chapter(make_analysis(code_map=cm))
+    assert ch.source == "code_map.json"
+    assert [(s.path, s.what) for s in ch.shots] == [("app/main.py", "has __main__")]
+
+
+def test_no_entry_points_means_no_chapter(make_analysis):
+    assert entry_chapter(make_analysis()) is None
+
+
+def test_plan_orders_chapters(make_analysis):
+    script = plan_demo(make_analysis(brief=BRIEF, files=("app/main.py", "app/api.py")))
+    assert [c.id for c in script.chapters] == ["intro", "architecture", "entry", "outro"]

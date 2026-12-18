@@ -84,6 +84,31 @@ def architecture_chapter(a: Analysis, max_parts: int = 4) -> Chapter | None:
                    3, source, shots)
 
 
+def entry_chapter(a: Analysis, max_entries: int = 2) -> Chapter | None:
+    """Where it starts: the entry point files, with what each one does."""
+    known = _repo_files(a)
+    shots: list[Shot] = []
+    source = "brief.json"
+    entries = (a.brief or {}).get("entry_points")
+    if not (isinstance(entries, list) and entries):
+        source = "code_map.json"
+        entries = a.code_map.get("summary", {}).get("entry_points", [])
+    seen: set[str] = set()
+    for e in entries if isinstance(entries, list) else []:
+        if not isinstance(e, dict):
+            continue
+        path = e.get("path")
+        if path not in known or path in seen:
+            continue
+        seen.add(path)
+        what = _text(e.get("what")) or _text(e.get("why")) or "where the program starts"
+        shots.append(Shot("code", what, path=path))
+    if not shots:
+        return None
+    return Chapter("entry", "Where it starts", "show the code a user's action first reaches",
+                   4, source, shots[:max_entries])
+
+
 def outro_chapter(a: Analysis) -> Chapter:
     """How to try it yourself: the brief's run steps, or just where the code lives."""
     brief = a.brief or {}
@@ -102,6 +127,6 @@ def plan_demo(a: Analysis) -> DemoScript:
         reason = "the run stage has not tried the project"
     else:
         reason = _text(report.get("reason")) if simulated else None
-    middle = [architecture_chapter(a)]
+    middle = [architecture_chapter(a), entry_chapter(a)]
     chapters = [intro_chapter(a), *[c for c in middle if c], outro_chapter(a)]
     return DemoScript(a.name, simulated, reason, chapters)
