@@ -14,7 +14,9 @@ in the author's own (cloned) voice — published only after the author approves 
 > `ARCHITECTURE.md` and `TUTORIAL.md`. Anything only the LLM brief could say is left as a
 > visible `TODO (author)`. The `run` stage tries the install, run and test commands inside
 > the sandbox and writes `run_report.json`; when it cannot run the project it says
-> `simulated: true` and why. Every other agent is still a stub. **Voice capture**
+> `simulated: true` and why. The `plan_demo` stage turns all of that into
+> `demo_script.json`, the chapter-by-chapter plan the recorder will film, with a readable
+> copy in `demo_plan.md`. Every other agent is still a stub. **Voice capture**
 > (`showcase voice`) takes a speaker from a reading script with a consent line to a checked,
 > consented dataset ready for the voice clone.
 
@@ -27,6 +29,7 @@ showcase-studio/
 │   ├── core/               the backbone: job folder, stage order, orchestrator, LLM interface
 │   ├── agents/             one folder per pipeline agent
 │   │   ├── analyzer/       stage `analyze`: file tree, code map, brief
+│   │   ├── demo/           stage `plan_demo`: demo_script.json and demo_plan.md
 │   │   ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
 │   │   └── runner/         stage `run`: plan, sandboxed run, run_report.json
 │   └── voice_capture/      record clean voice samples: script, quality check, noise cleaning
@@ -69,6 +72,7 @@ showcase status jobs/nearbyconnect-<timestamp>
 showcase approve jobs/nearbyconnect-<timestamp>             # --by <name> to record the reviewer
 showcase resume jobs/nearbyconnect-<timestamp>              # finishes publish
 showcase docs jobs/nearbyconnect-<timestamp>                # re-write the docs pages only
+showcase demo jobs/nearbyconnect-<timestamp>                # re-plan the demo (--check: check a hand edit)
 showcase list                                               # every job, where it stopped, time, approval
 showcase stages                                             # pipeline order; which agents are built
 showcase doctor                                             # what is installed, what is missing
@@ -174,6 +178,42 @@ make sandbox                                                 # build the image o
 showcase run <repo> --until run
 cat jobs/<job>/logs/run.log                                  # [ok] / [failed] per step
 showcase reset jobs/<job> --from run                         # try again after a fix
+```
+
+## The demo planner
+
+The `plan_demo` stage decides what the demo video shows before anything is recorded. It
+reads `brief.json`, `code_map.json` and `run_report.json` and writes `demo_script.json`:
+chapters, each made of shots (`title`, `diagram`, `code` or `terminal`) with a screen time.
+
+| Chapter | Shows | From |
+| --- | --- | --- |
+| `intro` | name, one-liner, the problem | brief (name only without one) |
+| `run` | the install, run and test commands as terminal clips | run report |
+| `architecture` | the import diagram, then one code view per main part | brief, else code map hubs |
+| `entry` | where the program starts | brief, else code map |
+| `notable` | design choices worth a closer look | brief |
+| `outro` | how to run it, where the code lives | brief, ingest |
+
+- Nothing is invented: a code shot only points at a file that is in the repo, and a
+  chapter with no facts behind it is left out.
+- When the run was simulated, the whole plan says `simulated: true` and every terminal
+  shot is marked `simulated`, so the video labels it as predicted output. A step that
+  failed in a real run is marked the same way.
+- Screen time: title cards at reading speed (3 to 8 s), code 10 s, diagrams 8 s, terminal
+  clips at the pace the step really ran (4 to 15 s).
+- `SHOWCASE_DEMO_SECONDS` (15 to 600, default 120) is the longest the demo may be. Shots
+  are cut from the least important chapter first, never the intro's title card, and
+  every cut is listed in `dropped` and in `demo_plan.md`.
+
+You may edit `demo_script.json` by hand; `showcase demo <job> --check` lists every
+mistake (unknown kinds, missing paths or commands, a real clip in a simulated run).
+`showcase demo <job>` plans it again from scratch.
+
+```bash
+showcase run <repo> --until plan_demo
+cat jobs/<job>/demo_plan.md                                  # chapters, shots, cuts
+make demo-check JOB=jobs/<job>                               # after a hand edit
 ```
 
 ## Run it with Docker (no Python needed)
