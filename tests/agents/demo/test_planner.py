@@ -4,6 +4,7 @@ from showcase.agents.demo.planner import (
     intro_chapter,
     outro_chapter,
     plan_demo,
+    run_chapter,
 )
 
 from .conftest import BRIEF
@@ -91,6 +92,45 @@ def test_no_entry_points_means_no_chapter(make_analysis):
     assert entry_chapter(make_analysis()) is None
 
 
-def test_plan_orders_chapters(make_analysis):
+def test_plan_orders_chapters(make_analysis):  # no run report yet, so no run chapter
     script = plan_demo(make_analysis(brief=BRIEF, files=("app/main.py", "app/api.py")))
     assert [c.id for c in script.chapters] == ["intro", "architecture", "entry", "outro"]
+
+
+REAL_RUN = {"simulated": False, "reason": "the project started in the sandbox", "steps": [
+    {"command": "npm ci", "kind": "install", "status": "ok"},
+    {"command": "npm start", "kind": "run", "status": "still_running"},
+    {"command": "npm test", "kind": "test", "status": "failed"},
+], "plan": {"steps": []}}
+
+
+def test_run_chapter_from_a_real_run(make_analysis):
+    ch = run_chapter(make_analysis(run_report=REAL_RUN))
+    assert [(s.command, s.simulated) for s in ch.shots] == [
+        ("npm ci", False), ("npm start", False), ("npm test", True)]
+    assert ch.shots[1].what == "start the project" and ch.source == "run_report.json"
+
+
+def test_skipped_steps_are_not_filmed(make_analysis):
+    report = {**REAL_RUN, "steps": REAL_RUN["steps"][:1] + [
+        {"command": "npm start", "kind": "run", "status": "skipped", "why": "install failed"}]}
+    assert [s.command for s in run_chapter(make_analysis(run_report=report)).shots] == ["npm ci"]
+
+
+def test_nothing_ran_shows_the_plan_as_simulated(make_analysis):
+    report = {"simulated": True, "reason": "not run: docker is not installed", "steps": [],
+              "plan": {"steps": [{"command": "go run .", "kind": "run", "source": "go.mod"}]}}
+    ch = run_chapter(make_analysis(run_report=report))
+    assert [(s.command, s.status, s.simulated) for s in ch.shots] == [
+        ("go run .", "not_run", True)]
+
+
+def test_no_report_or_nothing_planned_means_no_run_chapter(make_analysis):
+    assert run_chapter(make_analysis()) is None
+    empty = {"simulated": True, "steps": [], "plan": {"steps": []}}
+    assert run_chapter(make_analysis(run_report=empty)) is None
+
+
+def test_plan_puts_the_run_right_after_the_intro(make_analysis):
+    script = plan_demo(make_analysis(brief=BRIEF, run_report=REAL_RUN))
+    assert [c.id for c in script.chapters][:2] == ["intro", "run"]

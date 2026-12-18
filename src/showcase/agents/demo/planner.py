@@ -109,6 +109,40 @@ def entry_chapter(a: Analysis, max_entries: int = 2) -> Chapter | None:
                    4, source, shots[:max_entries])
 
 
+_STEP_WHAT = {"install": "install the dependencies", "run": "start the project",
+              "test": "run the tests"}
+_REAL = {"ok", "still_running"}
+
+
+def run_chapter(a: Analysis) -> Chapter | None:
+    """It works: the terminal steps the run stage tried, in the order it ran them.
+
+    A shot is ``simulated`` when the whole run was, or when that step did not end
+    well: its clip must then be labelled as predicted output, never shown as real.
+    When nothing ran, the planned commands are still shown, all simulated.
+    """
+    report = a.run_report
+    if not report:
+        return None
+    whole_run_simulated = bool(report.get("simulated", True))
+    steps = [s for s in report.get("steps", []) if isinstance(s, dict)
+             and s.get("status") != "skipped" and _text(s.get("command"))]
+    if not steps:
+        planned = report.get("plan", {}).get("steps", [])
+        steps = [{**s, "status": "not_run"} for s in planned
+                 if isinstance(s, dict) and _text(s.get("command"))]
+    shots = []
+    for step in steps:
+        status = step.get("status")
+        shots.append(Shot("terminal", _STEP_WHAT.get(step.get("kind"), "run a command"),
+                          command=step["command"].strip(), status=status,
+                          simulated=whole_run_simulated or status not in _REAL))
+    if not shots:
+        return None
+    return Chapter("run", "See it run", "show the project working in a terminal",
+                   2, "run_report.json", shots)
+
+
 def outro_chapter(a: Analysis) -> Chapter:
     """How to try it yourself: the brief's run steps, or just where the code lives."""
     brief = a.brief or {}
@@ -127,6 +161,6 @@ def plan_demo(a: Analysis) -> DemoScript:
         reason = "the run stage has not tried the project"
     else:
         reason = _text(report.get("reason")) if simulated else None
-    middle = [architecture_chapter(a), entry_chapter(a)]
+    middle = [run_chapter(a), architecture_chapter(a), entry_chapter(a)]
     chapters = [intro_chapter(a), *[c for c in middle if c], outro_chapter(a)]
     return DemoScript(a.name, simulated, reason, chapters)
