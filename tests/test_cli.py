@@ -245,6 +245,7 @@ def test_stages_command_lists_pipeline_in_order(capsys):
     assert "agent" in lines[0]  # analyze is built
     assert "stub" in lines[1]  # research_style is not yet
     assert "agent" in lines[STAGE_ORDER.index("run")]  # the runner is built
+    assert "agent" in lines[STAGE_ORDER.index("plan_demo")]  # so is the demo planner
     assert "gate" in lines[-1]
 
 

@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Protocol
 
 from showcase.agents.analyzer.stage import AnalyzeStage
+from showcase.agents.demo.stage import PlanDemoStage
 from showcase.agents.docs.writer import WriteDocsStage
 from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
@@ -65,6 +66,7 @@ def default_stages() -> list[Stage]:
         "analyze": AnalyzeStage(llm=llm_from_env()),  # None without GEMINI_API_KEY
         "write_docs": WriteDocsStage(),
         "run": RunStage(),
+        "plan_demo": PlanDemoStage(),
         "publish": PublishStage("publish"),
     }
     return [real.get(n) or StubStage(n) for n in STAGE_ORDER]
