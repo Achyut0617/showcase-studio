@@ -7,6 +7,8 @@ out of the plan, not guessed.
 
 from __future__ import annotations
 
+import re
+
 from showcase.agents.demo.script import Chapter, DemoScript, Shot
 from showcase.agents.docs.writer import Analysis
 
@@ -143,6 +145,26 @@ def run_chapter(a: Analysis) -> Chapter | None:
                    2, "run_report.json", shots)
 
 
+_PATHLIKE = re.compile(r"[\w.\-/]+\.\w+")
+
+
+def notable_chapter(a: Analysis, max_items: int = 3) -> Chapter | None:
+    """Worth a closer look: the brief's notable points.
+
+    A point that names a file in the repo becomes a code shot on that file; any
+    other point is a title card, so nothing is pinned to code it may not be about.
+    """
+    known = _repo_files(a)
+    shots = []
+    for point in _strings((a.brief or {}).get("notable"))[:max_items]:
+        path = next((m for m in _PATHLIKE.findall(point) if m in known), None)
+        shots.append(Shot("code", point, path=path) if path else Shot("title", point))
+    if not shots:
+        return None
+    return Chapter("notable", "Worth a closer look", "show the design choices that stand out",
+                   5, "brief.json", shots)
+
+
 def outro_chapter(a: Analysis) -> Chapter:
     """How to try it yourself: the brief's run steps, or just where the code lives."""
     brief = a.brief or {}
@@ -161,6 +183,6 @@ def plan_demo(a: Analysis) -> DemoScript:
         reason = "the run stage has not tried the project"
     else:
         reason = _text(report.get("reason")) if simulated else None
-    middle = [run_chapter(a), architecture_chapter(a), entry_chapter(a)]
+    middle = [run_chapter(a), architecture_chapter(a), entry_chapter(a), notable_chapter(a)]
     chapters = [intro_chapter(a), *[c for c in middle if c], outro_chapter(a)]
     return DemoScript(a.name, simulated, reason, chapters)

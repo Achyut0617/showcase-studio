@@ -2,6 +2,7 @@ from showcase.agents.demo.planner import (
     architecture_chapter,
     entry_chapter,
     intro_chapter,
+    notable_chapter,
     outro_chapter,
     plan_demo,
     run_chapter,
@@ -94,7 +95,7 @@ def test_no_entry_points_means_no_chapter(make_analysis):
 
 def test_plan_orders_chapters(make_analysis):  # no run report yet, so no run chapter
     script = plan_demo(make_analysis(brief=BRIEF, files=("app/main.py", "app/api.py")))
-    assert [c.id for c in script.chapters] == ["intro", "architecture", "entry", "outro"]
+    assert [c.id for c in script.chapters] == ["intro", "architecture", "entry", "notable", "outro"]
 
 
 REAL_RUN = {"simulated": False, "reason": "the project started in the sandbox", "steps": [
@@ -134,3 +135,17 @@ def test_no_report_or_nothing_planned_means_no_run_chapter(make_analysis):
 def test_plan_puts_the_run_right_after_the_intro(make_analysis):
     script = plan_demo(make_analysis(brief=BRIEF, run_report=REAL_RUN))
     assert [c.id for c in script.chapters][:2] == ["intro", "run"]
+
+
+def test_notable_points_pin_to_files_they_name(make_analysis):
+    ch = notable_chapter(make_analysis(brief=BRIEF, files=("app/match.py",)))
+    assert [(s.kind, s.path) for s in ch.shots] == [("code", "app/match.py"), ("title", None)]
+
+
+def test_a_named_file_that_is_not_in_the_repo_stays_a_title(make_analysis):
+    ch = notable_chapter(make_analysis(brief={"notable": ["see lib/fast.c"]}))
+    assert ch.shots[0].kind == "title"
+
+
+def test_no_notable_points_means_no_chapter(make_analysis):
+    assert notable_chapter(make_analysis(brief={"notable": ["", None]})) is None
