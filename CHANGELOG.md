@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Demo planner (S2b)
+- New `plan_demo` stage writes `demo_script.json`: intro, run, architecture, entry,
+  notable and outro chapters made of title, diagram, code and terminal shots, built only
+  from `brief.json`, `code_map.json` and `run_report.json`. A code shot only points at a
+  file that is in the repo; a chapter with nothing behind it is left out.
+- A simulated run marks the plan and every terminal shot `simulated`, so the video labels
+  it as predicted output; a step that failed in a real run is marked the same way.
+- Each shot gets a screen time (title cards at reading speed, terminal clips at the pace
+  the step really ran). `SHOWCASE_DEMO_SECONDS` (15 to 600, default 120) caps the length;
+  the least important shots are cut first and listed under `dropped`.
+- `demo_plan.md` is a readable copy of the plan to check before recording.
+- `showcase demo <job>` plans the demo again; `--check` lists every mistake in a
+  hand-edited `demo_script.json`. Also `make demo` and `make demo-check`.
+- `showcase stages` now shows `plan_demo` as built.
+
 ### LLM (D-001)
 - Gemini adapter (`core/gemini.py`): the analyze stage writes `brief.json` / `brief.md`
   once `GEMINI_API_KEY` is in `.env`. Default model `gemini-3.5-flash-lite`, set with

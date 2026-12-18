@@ -36,6 +36,19 @@ Goal: the `run` stage tries the project for real in the sandbox and writes
 - [x] **Locked Python installs.** `uv sync --frozen` / `poetry install`; uv and Poetry in
       the image.
 
+## S2b — Demo planner (18 Dec 2026)
+- [x] **demo_script.json.** `agents/demo/`: chapters of `title` / `diagram` / `code` /
+      `terminal` shots, built only from brief, code map and run report. Code shots point
+      only at files in the repo; a chapter with no facts is left out.
+- [x] **Simulated travels.** A simulated run marks the plan and every terminal shot; a
+      failed step in a real run is marked too. The checker refuses a real clip in a
+      simulated plan.
+- [x] **Length.** Screen time per shot; `SHOWCASE_DEMO_SECONDS` (15–600, default 120)
+      cuts the least important chapter first and lists every cut.
+- [x] **Review before recording.** `demo_plan.md`; `showcase demo <job>` re-plans and
+      `--check` validates a hand edit (`make demo`, `make demo-check`).
+
 ## Next (S2b — Record)
-Demo planner (`demo_script.json`) from the brief + run report, then terminal recording
-of the run step with asciinema-style capture, labelled "simulated" when the flag is set.
+Terminal recording of the plan's `terminal` shots with asciinema-style capture inside the
+sandbox (joining the job network when set), labelled "simulated" when the shot says so;
+then code-view clips for `code` shots.
