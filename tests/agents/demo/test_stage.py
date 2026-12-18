@@ -39,6 +39,7 @@ def test_writes_a_timed_plan_and_a_log(job):
     assert data["simulated"] is False and data["total_seconds"] > 0
     log = (job.path / "logs" / "plan_demo.log").read_text()
     assert "6 chapters" in log and "real run" in log
+    assert (job.path / "demo_plan.md").read_text().startswith("# Demo plan: NearbyConnect")
 
 
 def test_a_short_budget_cuts_and_logs_the_cuts(job):
