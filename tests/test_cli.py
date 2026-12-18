@@ -403,3 +403,33 @@ def test_stages_json_lists_each_stage_with_its_kind(capsys):
     assert [s["name"] for s in data] == list(STAGE_ORDER)
     assert {s["kind"] for s in data} <= {"agent", "stub", "gate"}
     assert data[-1] == {"name": "publish", "kind": "gate"}
+
+
+def test_demo_replans_and_checks(tmp_path, capsys, sample_source):
+    jobs = tmp_path / "jobs"
+    main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "plan_demo"])
+    job_dir = next(jobs.iterdir())
+    assert (job_dir / "demo_script.json").is_file() and (job_dir / "demo_plan.md").is_file()
+    capsys.readouterr()
+
+    assert main(["demo", str(job_dir), "--check"]) == 0
+    assert "demo_script.json: ok" in capsys.readouterr().out
+
+    data = json.loads((job_dir / "demo_script.json").read_text())
+    data["chapters"][0]["shots"][0]["kind"] = "browser"
+    (job_dir / "demo_script.json").write_text(json.dumps(data))
+    assert main(["demo", str(job_dir), "--check"]) == 1
+    out = capsys.readouterr().out
+    assert "kind must be one of" in out and "1 problem(s)" in out
+
+    assert main(["demo", str(job_dir)]) == 0  # re-planning replaces the broken edit
+    assert "plan_demo:" in capsys.readouterr().out
+    assert main(["demo", str(job_dir), "--check"]) == 0
+
+
+def test_demo_check_without_a_plan(tmp_path, capsys, sample_source):
+    jobs = tmp_path / "jobs"
+    main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "analyze"])
+    job_dir = next(jobs.iterdir())
+    assert main(["demo", str(job_dir), "--check"]) == 2
+    assert "no demo_script.json yet" in capsys.readouterr().err

@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 
 from showcase import __version__
+from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStage
+from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
@@ -172,6 +174,27 @@ def _list_stages(as_json: bool = False) -> None:
         print(f"  {i:>2}. {stage.name:<15} {label}")
 
 
+def _demo(job: Job, check: bool) -> int:
+    """Re-plan the demo, or with ``check`` only report what is wrong with the saved plan."""
+    path = job.path / DEMO_SCRIPT
+    if not check:
+        PlanDemoStage().run(job)
+        print((job.path / "logs" / "plan_demo.log").read_text(encoding="utf-8"), end="")
+        print(f"plan: {job.path / DEMO_PLAN_PAGE}")
+        return 0
+    if not path.is_file():
+        print(f"error: no {DEMO_SCRIPT} yet - run `showcase demo {job.path}`", file=sys.stderr)
+        return 2
+    try:
+        found = demo_problems(json.loads(path.read_text(encoding="utf-8")))
+    except ValueError as exc:
+        found = [f"not valid JSON: {exc}"]
+    for problem in found:
+        print(f"  - {problem}")
+    print(f"{DEMO_SCRIPT}: " + (f"{len(found)} problem(s)" if found else "ok"))
+    return 1 if found else 0
+
+
 def _default_jobs_dir() -> Path:
     """Where jobs live unless --jobs-dir says otherwise: $SHOWCASE_JOBS_DIR or ./jobs."""
     return Path(os.environ.get("SHOWCASE_JOBS_DIR") or "jobs")
@@ -200,6 +223,7 @@ def _parser() -> argparse.ArgumentParser:
         ("approve", "approve a job for publishing"),
         ("reset", "mark a stage and every later one pending so resume re-runs them"),
         ("docs", "re-write the docs pages from the job's analysis (e.g. after editing brief.json)"),
+        ("demo", "re-plan the demo (demo_script.json), or --check a hand-edited one"),
     ):
         sp = sub.add_parser(name, help=help_text)
         sp.add_argument("job_dir", type=Path)
@@ -209,6 +233,9 @@ def _parser() -> argparse.ArgumentParser:
             sp.add_argument("--json", action="store_true", help="print the status as JSON")
         if name == "approve":
             sp.add_argument("--by", default="achyut", help="who approved (default: achyut)")
+        if name == "demo":
+            sp.add_argument("--check", action="store_true",
+                            help="only check the job's demo_script.json, change nothing")
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
@@ -261,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
                 if withdrawn:
                     print("approval withdrawn - review and approve again before publishing")
                 print(f"next: showcase resume {job.path}")
+            elif args.command == "demo":
+                return _demo(job, args.check)
             elif args.command == "docs":
                 WriteDocsStage().run(job)
                 print((job.path / "logs" / "write_docs.log").read_text(encoding="utf-8"), end="")
