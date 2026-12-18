@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor list stages status test lint fix check e2e docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
+.PHONY: help install doctor list stages status demo demo-check test lint fix check e2e docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -18,6 +18,12 @@ stages:          ## the pipeline's stages in order and which are built
 
 status:          ## one job's stages: make status JOB=jobs/<job>
 	showcase status "$(JOB)"
+
+demo:            ## re-plan one job's demo: make demo JOB=jobs/<job>
+	showcase demo "$(JOB)"
+
+demo-check:      ## check a hand-edited demo_script.json: make demo-check JOB=jobs/<job>
+	showcase demo "$(JOB)" --check
 
 test:            ## run all tests
 	pytest -q
