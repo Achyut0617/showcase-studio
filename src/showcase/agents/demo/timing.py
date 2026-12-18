@@ -49,3 +49,32 @@ def time_script(script: DemoScript, run_report: dict | None = None) -> DemoScrip
             ran_for, kind = took.get(shot.command or "", (None, None))
             shot.seconds = shot_seconds(shot, ran_for, kind)
     return script
+
+
+DEFAULT_MAX_SECONDS = 120
+
+
+def fit_to_length(script: DemoScript, max_seconds: float = DEFAULT_MAX_SECONDS) -> DemoScript:
+    """Cut shots until the demo fits, least important chapter first, last shot first.
+
+    The intro's title card is never cut, so even a very short demo says what it is.
+    Every cut is listed in ``script.dropped`` so the author can see what went.
+    """
+    def droppable():
+        order = sorted(script.chapters, key=lambda c: -c.priority)
+        for chapter in order:
+            floor = 1 if chapter.id == "intro" else 0
+            if len(chapter.shots) > floor:
+                return chapter
+        return None
+
+    while script.total_seconds > max_seconds:
+        chapter = droppable()
+        if chapter is None:
+            break
+        shot = chapter.shots.pop()
+        script.dropped.append({"chapter": chapter.id, "what": shot.what,
+                               "seconds": shot.seconds, "why": f"over {max_seconds:g}s"})
+        if not chapter.shots:
+            script.chapters.remove(chapter)
+    return script
