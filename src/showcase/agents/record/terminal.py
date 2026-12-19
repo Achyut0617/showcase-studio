@@ -83,12 +83,31 @@ def ending_line(step: dict) -> str:
     return f"[{text}]"
 
 
+MIN_WIDTH, MAX_WIDTH = 80, 120
+MIN_HEIGHT, MAX_HEIGHT = 10, 30
+
+
+def fit_screen(lines: list[str]) -> tuple[int, int, list[str]]:
+    """(width, height, lines): a terminal just wide enough, within limits.
+
+    Tabs become spaces and a line wider than the widest terminal is cut with an
+    ellipsis, so a long log line cannot wrap and push the rest off screen.
+    """
+    lines = [line.expandtabs(4).rstrip() for line in lines]
+    width = min(MAX_WIDTH, max([MIN_WIDTH, *(len(x) for x in lines)]))
+    lines = [x if len(x) <= width else x[: width - 1] + "\u2026" for x in lines]
+    height = min(MAX_HEIGHT, max(MIN_HEIGHT, len(lines) + 2))
+    return width, height, lines
+
+
 def terminal_clip(command: str, step: dict, seconds: float,
                   cps: float = TYPING_CPS) -> Cast:
     """A clip of ``command`` replaying the output the run stage really captured."""
-    cast = Cast(title=command)
+    width, height, lines = fit_screen(
+        [PROMPT + command, *step_output(step), ending_line(step)])
+    cast = Cast(width=width, height=height, title=command)
     start = type_command(cast, 0.0, command, cps=cps)
-    print_lines(cast, start, step_output(step) + [ending_line(step)], until=seconds)
+    print_lines(cast, start, lines[1:], until=seconds)
     return cast
 
 
@@ -102,7 +121,8 @@ def simulated_clip(command: str, reason: str | None, seconds: float,
     The video must never pass a prediction off as a recording, so the label is
     on screen from the first frame and no output is made up.
     """
-    cast = Cast(title=f"{command} (simulated)")
+    width, height, _ = fit_screen([SIMULATED_BANNER, PROMPT + command])
+    cast = Cast(width=width, height=height, title=f"{command} (simulated)")
     cast.write(0.0, SIMULATED_BANNER + "\n")
     if reason:
         cast.write(0.0, f"# why: {reason}\n")

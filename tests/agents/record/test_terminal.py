@@ -80,3 +80,19 @@ def test_a_simulated_clip_is_labelled_from_the_first_frame_and_shows_no_output()
     assert "# why: Docker is not installed" in text and "$ npm start" in text
     assert "[exit" not in text and "not run" in text
     assert "simulated" in cast.title
+
+
+def test_the_screen_fits_the_output_within_limits():
+    from showcase.agents.record.terminal import MAX_HEIGHT, MAX_WIDTH, fit_screen
+    assert fit_screen(["short"])[:2] == (80, 10)
+    width, height, lines = fit_screen(["a" * 100, "\tb"] + ["x"] * 50)
+    assert width == 100 and height == MAX_HEIGHT and lines[1] == "    b"
+    width, _, lines = fit_screen(["y" * 300])
+    assert width == MAX_WIDTH and len(lines[0]) == MAX_WIDTH and lines[0].endswith("\u2026")
+
+
+def test_a_clip_is_sized_to_its_output():
+    from showcase.agents.record.terminal import terminal_clip
+    step = {**STEP, "stdout_tail": "z" * 95}
+    cast = terminal_clip("npm test", step, seconds=8.0)
+    assert cast.width == 95
