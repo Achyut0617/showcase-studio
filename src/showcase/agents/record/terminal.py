@@ -53,3 +53,40 @@ def print_lines(cast: Cast, at: float, lines: list[str], until: float) -> float:
         cast.write(t, line + "\n")
         t += gap
     return cast.duration
+
+
+_ENDING = {
+    "ok": "exit 0",
+    "still_running": "still running when the time limit stopped it (a server that started)",
+    "timeout": "stopped at the time limit",
+    "failed": "failed",
+    "error": "could not be started",
+}
+
+
+def step_output(step: dict) -> list[str]:
+    """The lines the run stage captured for one step: stdout, then stderr."""
+    out = []
+    for key in ("stdout_tail", "stderr_tail"):
+        text = step.get(key)
+        if isinstance(text, str) and text.strip():
+            out.extend(text.rstrip("\n").split("\n"))
+    return out
+
+
+def ending_line(step: dict) -> str:
+    status = step.get("status")
+    text = _ENDING.get(status, str(status))
+    code = step.get("exit_code")
+    if status == "failed" and isinstance(code, int):
+        text = f"failed with exit code {code}"
+    return f"[{text}]"
+
+
+def terminal_clip(command: str, step: dict, seconds: float,
+                  cps: float = TYPING_CPS) -> Cast:
+    """A clip of ``command`` replaying the output the run stage really captured."""
+    cast = Cast(title=command)
+    start = type_command(cast, 0.0, command, cps=cps)
+    print_lines(cast, start, step_output(step) + [ending_line(step)], until=seconds)
+    return cast

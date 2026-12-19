@@ -44,3 +44,28 @@ def test_no_lines_and_no_time_left():
     assert print_lines(cast, 3.0, [], until=9.0) == 3.0 and cast.events == []
     print_lines(cast, 3.0, ["x", "y"], until=3.5)  # all at once rather than past the end
     assert {t for t, _ in cast.events} == {3.0}
+
+
+STEP = {"command": "npm test", "kind": "test", "status": "ok", "exit_code": 0, "seconds": 3.2,
+        "stdout_tail": "PASS app.test.js\nTests: 4 passed\n", "stderr_tail": ""}
+
+
+def test_a_clip_replays_the_captured_output():
+    from showcase.agents.record.terminal import terminal_clip
+    cast = terminal_clip("npm test", STEP, seconds=8.0)
+    text = screen(cast)
+    assert text.startswith("$ npm test\r\n")
+    assert "PASS app.test.js\r\nTests: 4 passed\r\n[exit 0]\r\n" in text
+    assert cast.duration <= 8.0 and cast.title == "npm test"
+
+
+@pytest.mark.parametrize("status, code, expect", [
+    ("failed", 2, "[failed with exit code 2]"),
+    ("still_running", None, "[still running when"),
+    ("timeout", 124, "[stopped at the time limit]"),
+])
+def test_how_the_step_ended_is_the_last_line(status, code, expect):
+    from showcase.agents.record.terminal import terminal_clip
+    step = {**STEP, "status": status, "exit_code": code, "stderr_tail": "boom"}
+    text = screen(terminal_clip("npm test", step, seconds=8.0))
+    assert "boom\r\n" in text and expect in text
