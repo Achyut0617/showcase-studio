@@ -13,6 +13,8 @@ from showcase import __version__
 from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStage
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
+from showcase.agents.record.check import clip_problems
+from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
 from showcase.core.doctor import report_json as doctor_json
@@ -195,6 +197,20 @@ def _demo(job: Job, check: bool) -> int:
     return 1 if found else 0
 
 
+def _record(job: Job, check: bool) -> int:
+    """Record the clips again, or with ``check`` only report what is wrong with them."""
+    if not check:
+        RecordStage().run(job)
+        print((job.path / "logs" / "record.log").read_text(encoding="utf-8"), end="")
+        print(f"clips: {job.path / CLIPS_MANIFEST}")
+        return 0
+    found = clip_problems(job.path)
+    for problem in found:
+        print(f"  - {problem}")
+    print(f"{CLIPS_MANIFEST}: " + (f"{len(found)} problem(s)" if found else "ok"))
+    return 1 if found else 0
+
+
 def _default_jobs_dir() -> Path:
     """Where jobs live unless --jobs-dir says otherwise: $SHOWCASE_JOBS_DIR or ./jobs."""
     return Path(os.environ.get("SHOWCASE_JOBS_DIR") or "jobs")
@@ -224,6 +240,7 @@ def _parser() -> argparse.ArgumentParser:
         ("reset", "mark a stage and every later one pending so resume re-runs them"),
         ("docs", "re-write the docs pages from the job's analysis (e.g. after editing brief.json)"),
         ("demo", "re-plan the demo (demo_script.json), or --check a hand-edited one"),
+        ("record", "record the demo's terminal and code clips again, or --check them"),
     ):
         sp = sub.add_parser(name, help=help_text)
         sp.add_argument("job_dir", type=Path)
@@ -236,6 +253,9 @@ def _parser() -> argparse.ArgumentParser:
         if name == "demo":
             sp.add_argument("--check", action="store_true",
                             help="only check the job's demo_script.json, change nothing")
+        if name == "record":
+            sp.add_argument("--check", action="store_true",
+                            help="only check the job's clips, change nothing")
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
@@ -290,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"next: showcase resume {job.path}")
             elif args.command == "demo":
                 return _demo(job, args.check)
+            elif args.command == "record":
+                return _record(job, args.check)
             elif args.command == "docs":
                 WriteDocsStage().run(job)
                 print((job.path / "logs" / "write_docs.log").read_text(encoding="utf-8"), end="")

@@ -439,6 +439,20 @@ def test_a_run_until_record_writes_clips(tmp_path, sample_source):
     assert "record:" in (job_dir / "logs" / "record.log").read_text()
 
 
+def test_record_rerecords_and_checks(tmp_path, capsys, sample_source):
+    jobs = tmp_path / "jobs"
+    main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "plan_demo"])
+    job_dir = next(jobs.iterdir())
+    capsys.readouterr()
+
+    assert main(["record", str(job_dir), "--check"]) == 1  # nothing recorded yet
+    assert "record the clips first" in capsys.readouterr().out
+    assert main(["record", str(job_dir)]) == 0
+    assert "record:" in capsys.readouterr().out
+    assert main(["record", str(job_dir), "--check"]) == 0
+    assert "clips.json: ok" in capsys.readouterr().out
+
+
 def test_demo_check_without_a_plan(tmp_path, capsys, sample_source):
     jobs = tmp_path / "jobs"
     main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "analyze"])
