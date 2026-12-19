@@ -40,3 +40,11 @@ def test_round_trip():
     assert back.title == "t" and back.events == [(0.25, "héllo\r\n")]
     with pytest.raises(ValueError, match="asciicast"):
         read_cast('{"version": 1}\n')
+
+
+def test_hold_keeps_the_last_frame_up():
+    cast = Cast()
+    cast.write(1.0, "x")
+    cast.hold(5.0)
+    cast.hold(2.0)  # never shortens
+    assert cast.duration == 5.0 and cast.events[-1] == (5.0, "")

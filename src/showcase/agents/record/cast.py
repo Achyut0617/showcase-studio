@@ -37,6 +37,11 @@ class Cast:
         if text:
             self.events.append((at, text))
 
+    def hold(self, until: float) -> None:
+        """Keep the last frame on screen until ``until``: an empty event players wait for."""
+        if until > self.duration:
+            self.events.append((round(until, 3), ""))
+
     def header(self) -> dict:
         head: dict = {"version": CAST_VERSION, "width": self.width, "height": self.height,
                       "env": {"TERM": "xterm-256color", "SHELL": "/bin/bash"}}

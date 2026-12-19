@@ -59,3 +59,30 @@ def excerpt(text: str, lines: int = EXCERPT_LINES) -> tuple[int, list[str]]:
     while window and not window[-1].strip():
         window.pop()
     return start + 1, window
+
+
+REVEAL_SECONDS = 1.5  # the excerpt scrolls in over this long, then holds
+
+
+def numbered(first: int, lines: list[str]) -> list[str]:
+    """Lines with right-aligned line numbers, as an editor's gutter shows them."""
+    width = len(str(first + len(lines) - 1))
+    return [f"{n:>{width}} \u2502 {line}" for n, line in enumerate(lines, start=first)]
+
+
+def code_clip(repo: Path, rel: str, seconds: float):
+    """A clip of one file: its path as a heading, then the excerpt with line numbers."""
+    from showcase.agents.record.cast import Cast
+    from showcase.agents.record.terminal import fit_screen
+
+    first, lines = excerpt(read_repo_file(repo, rel))
+    heading = f"\u2500\u2500 {rel} \u2500\u2500"
+    width, height, shown = fit_screen([heading, *numbered(first, lines)])
+    cast = Cast(width=width, height=height, title=rel)
+    cast.write(0.0, shown[0] + "\n")
+    body = shown[1:]
+    gap = REVEAL_SECONDS / len(body) if body else 0.0
+    for i, line in enumerate(body):
+        cast.write(0.2 + i * gap, line + "\n")
+    cast.hold(seconds)
+    return cast
