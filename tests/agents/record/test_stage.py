@@ -92,3 +92,21 @@ def test_needs_a_valid_plan(job):
     save(job, {"version": 1, "simulated": False, "chapters": []})
     with pytest.raises(ValueError, match="problem"):
         RecordStage().run(job)
+
+
+def test_typing_speed_comes_from_the_environment(job, monkeypatch):
+    save(job, plan())
+    monkeypatch.setenv("SHOWCASE_TYPING_CPS", "5")
+    RecordStage().run(job)
+    slow = read_cast((job.path / "clips/01-run-02.cast").read_text())
+    RecordStage(typing_cps=60).run(job)
+    fast = read_cast((job.path / "clips/01-run-02.cast").read_text())
+    first_output = [t for t, x in slow.events if "listening" in x][0]
+    assert first_output > [t for t, x in fast.events if "listening" in x][0]
+
+
+@pytest.mark.parametrize("raw, msg", [("fast", "a number"), ("100", "5 to 60")])
+def test_a_bad_typing_speed_is_refused_with_its_name(monkeypatch, raw, msg):
+    monkeypatch.setenv("SHOWCASE_TYPING_CPS", raw)
+    with pytest.raises(ValueError, match=f"SHOWCASE_TYPING_CPS must be {msg}"):
+        RecordStage()

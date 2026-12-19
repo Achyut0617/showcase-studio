@@ -9,6 +9,7 @@ diagram shots are left to the editor stage.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -16,12 +17,26 @@ from showcase.agents.demo.stage import DEMO_SCRIPT
 from showcase.agents.demo.validate import problems
 from showcase.agents.docs.writer import load_analysis
 from showcase.agents.record.codeview import CodeViewError, code_clip
-from showcase.agents.record.terminal import simulated_clip, terminal_clip
+from showcase.agents.record.terminal import TYPING_CPS, simulated_clip, terminal_clip
 from showcase.core.job import Job
 
 CLIPS_DIR = "clips"
 CLIPS_MANIFEST = "clips.json"
 RECORDED_KINDS = ("terminal", "code")
+MIN_CPS, MAX_CPS = 5, 60
+
+
+def _cps_from_env() -> float:
+    """SHOWCASE_TYPING_CPS: how fast commands are typed in clips; a typo fails with its name."""
+    raw = (os.environ.get("SHOWCASE_TYPING_CPS") or f"{TYPING_CPS:g}").strip()
+    try:
+        cps = float(raw)
+    except ValueError:
+        raise ValueError(f"SHOWCASE_TYPING_CPS must be a number, got {raw!r}") from None
+    if not MIN_CPS <= cps <= MAX_CPS:
+        raise ValueError(f"SHOWCASE_TYPING_CPS must be {MIN_CPS} to {MAX_CPS} characters "
+                         f"a second, got {cps:g}")
+    return cps
 
 
 def _steps_by_command(run_report: dict | None) -> dict[str, dict]:
@@ -37,6 +52,9 @@ def _slug(text: str) -> str:
 
 class RecordStage:
     name = "record"
+
+    def __init__(self, typing_cps: float | None = None) -> None:
+        self._cps = typing_cps or _cps_from_env()
 
     def run(self, job: Job) -> None:
         path = job.path / DEMO_SCRIPT
@@ -86,8 +104,8 @@ class RecordStage:
         step = steps.get(command)
         if shot.get("simulated") or step is None:
             why = reason if step is not None or reason else "the run report has no such step"
-            return simulated_clip(command, why, seconds), True
-        return terminal_clip(command, step, seconds), False
+            return simulated_clip(command, why, seconds, cps=self._cps), True
+        return terminal_clip(command, step, seconds, cps=self._cps), False
 
     def _log(self, job: Job, manifest: dict) -> None:
         sim = sum(1 for c in manifest["clips"] if c["simulated"])
