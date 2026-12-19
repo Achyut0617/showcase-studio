@@ -90,3 +90,22 @@ def terminal_clip(command: str, step: dict, seconds: float,
     start = type_command(cast, 0.0, command, cps=cps)
     print_lines(cast, start, step_output(step) + [ending_line(step)], until=seconds)
     return cast
+
+
+SIMULATED_BANNER = "# SIMULATED - this step was not run for real; no output is shown"
+
+
+def simulated_clip(command: str, reason: str | None, seconds: float,
+                   cps: float = TYPING_CPS) -> Cast:
+    """A clip for a step that never ran for real: the command and a clear label, nothing more.
+
+    The video must never pass a prediction off as a recording, so the label is
+    on screen from the first frame and no output is made up.
+    """
+    cast = Cast(title=f"{command} (simulated)")
+    cast.write(0.0, SIMULATED_BANNER + "\n")
+    if reason:
+        cast.write(0.0, f"# why: {reason}\n")
+    start = type_command(cast, 0.2, command, cps=cps)
+    print_lines(cast, start, ["[not run - shown for illustration only]"], until=seconds)
+    return cast

@@ -69,3 +69,14 @@ def test_how_the_step_ended_is_the_last_line(status, code, expect):
     step = {**STEP, "status": status, "exit_code": code, "stderr_tail": "boom"}
     text = screen(terminal_clip("npm test", step, seconds=8.0))
     assert "boom\r\n" in text and expect in text
+
+
+def test_a_simulated_clip_is_labelled_from_the_first_frame_and_shows_no_output():
+    from showcase.agents.record.terminal import SIMULATED_BANNER, simulated_clip
+    cast = simulated_clip("npm start", "Docker is not installed", seconds=6.0)
+    first_t, first = cast.events[0]
+    assert first_t == 0.0 and first.startswith(SIMULATED_BANNER)
+    text = screen(cast)
+    assert "# why: Docker is not installed" in text and "$ npm start" in text
+    assert "[exit" not in text and "not run" in text
+    assert "simulated" in cast.title
