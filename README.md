@@ -16,7 +16,8 @@ in the author's own (cloned) voice — published only after the author approves 
 > the sandbox and writes `run_report.json`; when it cannot run the project it says
 > `simulated: true` and why. The `plan_demo` stage turns all of that into
 > `demo_script.json`, the chapter-by-chapter plan the recorder will film, with a readable
-> copy in `demo_plan.md`. Every other agent is still a stub. **Voice capture**
+> copy in `demo_plan.md`. The `record` stage turns the plan's terminal and code shots into
+asciinema clips in `clips/`, listed in `clips.json`. Every other agent is still a stub. **Voice capture**
 > (`showcase voice`) takes a speaker from a reading script with a consent line to a checked,
 > consented dataset ready for the voice clone.
 
@@ -31,6 +32,7 @@ showcase-studio/
 │   │   ├── analyzer/       stage `analyze`: file tree, code map, brief
 │   │   ├── demo/           stage `plan_demo`: demo_script.json and demo_plan.md
 │   │   ├── docs/           stage `write_docs`: README, SETUP, ARCHITECTURE, TUTORIAL
+│   │   ├── record/         stage `record`: terminal and code clips (asciicast v2), clips.json
 │   │   └── runner/         stage `run`: plan, sandboxed run, run_report.json
 │   └── voice_capture/      record clean voice samples: script, quality check, noise cleaning
 ├── tests/                  same folders as src/showcase, one test file per module
@@ -214,6 +216,35 @@ mistake (unknown kinds, missing paths or commands, a real clip in a simulated ru
 showcase run <repo> --until plan_demo
 cat jobs/<job>/demo_plan.md                                  # chapters, shots, cuts
 make demo-check JOB=jobs/<job>                               # after a hand edit
+```
+
+## The record stage
+
+The `record` stage films the plan's `terminal` and `code` shots as
+[asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/) clips in `clips/`, one
+file per shot (`01-run-02.cast` is chapter 1, shot 2), listed in plan order in
+`clips.json` with each clip's length and whether it is simulated. Title and diagram shots
+are left to the editor stage.
+
+- **Terminal clips replay, never re-run.** The command is typed at a readable pace
+  (`SHOWCASE_TYPING_CPS`, 5 to 60, default 18), then the output the run stage captured
+  is printed over the shot's screen time, ending with how the step finished (`[exit 0]`,
+  a failure with its exit code, the time limit, or still running).
+- **Simulated stays simulated.** When the run did not happen for real, or the run report
+  has no such step, the clip opens with a `SIMULATED` banner and the reason, and shows no
+  output at all. Nothing is predicted on screen.
+- **Code clips** show the file's path, then 18 lines with line numbers starting just above
+  the first definition. Only files inside the job's copy of the repo are read: a
+  hand-edited path with `../`, an absolute path or a symlink out is skipped with why.
+- Secrets are masked again before they reach a clip, since the plan may be hand-edited.
+- Each terminal is sized to its output (80 to 120 columns, 10 to 30 rows); a longer line
+  is cut with `…` so it cannot wrap the rest off screen.
+
+```bash
+showcase run <repo> --until record
+asciinema play jobs/<job>/clips/01-run-01.cast             # watch one clip
+make record JOB=jobs/<job>                                 # after editing demo_script.json
+make record-check JOB=jobs/<job>                           # missing, short or unlabelled clips
 ```
 
 ## Run it with Docker (no Python needed)

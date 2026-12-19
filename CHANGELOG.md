@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Record (S2b)
+- New `record` stage, run after `plan_demo`: every `terminal` and `code` shot in
+  `demo_script.json` becomes an asciicast v2 clip in `clips/`, listed in `clips.json`
+  in plan order with its length and whether it is simulated.
+- Terminal clips type the command at `SHOWCASE_TYPING_CPS` (5 to 60, default 18) and
+  replay the output the run stage captured, paced to the shot's screen time, ending with
+  how the step finished. Nothing is run again to record it.
+- A simulated run, or a command the run report does not have, gives a clip that opens
+  with a `SIMULATED` banner and its reason and shows no output.
+- Code clips show the file's path and 18 numbered lines from just above the first
+  definition. Paths outside the repo, symlinks out, binary files and files over 1 MB
+  are skipped with the reason.
+- Commands and output are masked again before they reach a clip; terminals are sized
+  to their output (80 to 120 columns), with over-long lines cut.
+- `showcase record <job>` records the clips again; `--check` lists missing, unreadable,
+  too-short or unlabelled clips. Also `make record` and `make record-check`.
+- `showcase stages` now shows `record` as built.
+
 ### Demo planner (S2b)
 - New `plan_demo` stage writes `demo_script.json`: intro, run, architecture, entry,
   notable and outro chapters made of title, diagram, code and terminal shots, built only

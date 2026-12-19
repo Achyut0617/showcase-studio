@@ -48,7 +48,19 @@ Goal: the `run` stage tries the project for real in the sandbox and writes
 - [x] **Review before recording.** `demo_plan.md`; `showcase demo <job>` re-plans and
       `--check` validates a hand edit (`make demo`, `make demo-check`).
 
-## Next (S2b — Record)
-Terminal recording of the plan's `terminal` shots with asciinema-style capture inside the
-sandbox (joining the job network when set), labelled "simulated" when the shot says so;
-then code-view clips for `code` shots.
+## S2b — Record (19 Dec 2026)
+- [x] **asciicast v2 clips.** `agents/record/`: one `.cast` per `terminal` and `code` shot
+      in `clips/`, listed in `clips.json`; each lasts its shot's screen time.
+- [x] **Replay, not re-run.** Terminal clips type the command (`SHOWCASE_TYPING_CPS`) and
+      replay the run report's captured tail, ending with how the step finished.
+- [x] **Simulated label.** A simulated run or an unknown command gives a clip with the
+      `SIMULATED` banner from the first frame and no output.
+- [x] **Code views.** 18 numbered lines from just above the first definition; only files
+      inside the repo copy are read.
+- [x] **Checks.** Secrets masked again; `showcase record <job> --check` finds missing,
+      short or unlabelled clips (`make record`, `make record-check`).
+
+## Next (S2c)
+Live capture for a server that kept running: join the job network and film the first
+page or API reply, labelled with the URL. Then render `.cast` clips to frames for the
+editor stage (`agg` or a built-in renderer).
