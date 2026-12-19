@@ -246,6 +246,7 @@ def test_stages_command_lists_pipeline_in_order(capsys):
     assert "stub" in lines[1]  # research_style is not yet
     assert "agent" in lines[STAGE_ORDER.index("run")]  # the runner is built
     assert "agent" in lines[STAGE_ORDER.index("plan_demo")]  # so is the demo planner
+    assert "agent" in lines[STAGE_ORDER.index("record")]  # and the clip recorder
     assert "gate" in lines[-1]
 
 
@@ -425,6 +426,17 @@ def test_demo_replans_and_checks(tmp_path, capsys, sample_source):
     assert main(["demo", str(job_dir)]) == 0  # re-planning replaces the broken edit
     assert "plan_demo:" in capsys.readouterr().out
     assert main(["demo", str(job_dir), "--check"]) == 0
+
+
+def test_a_run_until_record_writes_clips(tmp_path, sample_source):
+    jobs = tmp_path / "jobs"
+    assert main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "record"]) == 0
+    job_dir = next(jobs.iterdir())
+    clips = json.loads((job_dir / "clips.json").read_text())
+    assert clips["clips"] and all((job_dir / c["file"]).is_file() for c in clips["clips"])
+    # no sandbox here, so every terminal clip says it is simulated
+    assert all(c["simulated"] for c in clips["clips"] if c["kind"] == "terminal")
+    assert "record:" in (job_dir / "logs" / "record.log").read_text()
 
 
 def test_demo_check_without_a_plan(tmp_path, capsys, sample_source):

@@ -8,6 +8,7 @@ from typing import Protocol
 from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.demo.stage import PlanDemoStage
 from showcase.agents.docs.writer import WriteDocsStage
+from showcase.agents.record.stage import RecordStage
 from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
 from showcase.core.settings import llm_from_env
@@ -67,6 +68,7 @@ def default_stages() -> list[Stage]:
         "write_docs": WriteDocsStage(),
         "run": RunStage(),
         "plan_demo": PlanDemoStage(),
+        "record": RecordStage(),
         "publish": PublishStage("publish"),
     }
     return [real.get(n) or StubStage(n) for n in STAGE_ORDER]
