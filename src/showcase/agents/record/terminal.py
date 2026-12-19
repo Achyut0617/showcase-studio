@@ -33,3 +33,23 @@ def type_command(cast: Cast, at: float, command: str, cps: float = TYPING_CPS,
             t += step
     cast.write(t, "\n")
     return round(t + PAUSE_AFTER_ENTER, 3)
+
+
+HOLD_AT_END = 1.0  # the last screen stays up long enough to be read
+
+
+def print_lines(cast: Cast, at: float, lines: list[str], until: float) -> float:
+    """Print ``lines`` evenly between ``at`` and ``until`` less a short hold at the end.
+
+    The real step may have taken minutes; the clip shows its output at a pace
+    that fits the shot's screen time. Returns when the last line was printed.
+    """
+    if not lines:
+        return at
+    window = max(0.0, until - at - HOLD_AT_END)
+    gap = window / len(lines) if len(lines) > 1 else 0.0
+    t = at
+    for line in lines:
+        cast.write(t, line + "\n")
+        t += gap
+    return cast.duration
