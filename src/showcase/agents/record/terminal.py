@@ -7,6 +7,7 @@ output is replayed from what the run stage captured; nothing is invented.
 from __future__ import annotations
 
 from showcase.agents.record.cast import Cast
+from showcase.agents.runner.redact import redact
 
 PROMPT = "$ "
 TYPING_CPS = 18.0  # characters a second: quick, but readable on a video
@@ -102,12 +103,17 @@ def fit_screen(lines: list[str]) -> tuple[int, int, list[str]]:
 
 def terminal_clip(command: str, step: dict, seconds: float,
                   cps: float = TYPING_CPS) -> Cast:
-    """A clip of ``command`` replaying the output the run stage really captured."""
+    """A clip of ``command`` replaying the output the run stage really captured.
+
+    Everything shown is masked again, since the plan may have been edited by hand.
+    """
+    command = redact(command)
     width, height, lines = fit_screen(
-        [PROMPT + command, *step_output(step), ending_line(step)])
+        [PROMPT + command, *(redact(x) for x in step_output(step)), ending_line(step)])
     cast = Cast(width=width, height=height, title=command)
     start = type_command(cast, 0.0, command, cps=cps)
     print_lines(cast, start, lines[1:], until=seconds)
+    cast.hold(seconds)
     return cast
 
 
@@ -121,6 +127,7 @@ def simulated_clip(command: str, reason: str | None, seconds: float,
     The video must never pass a prediction off as a recording, so the label is
     on screen from the first frame and no output is made up.
     """
+    command, reason = redact(command), redact(reason) if reason else None
     width, height, _ = fit_screen([SIMULATED_BANNER, PROMPT + command])
     cast = Cast(width=width, height=height, title=f"{command} (simulated)")
     cast.write(0.0, SIMULATED_BANNER + "\n")
@@ -128,4 +135,5 @@ def simulated_clip(command: str, reason: str | None, seconds: float,
         cast.write(0.0, f"# why: {reason}\n")
     start = type_command(cast, 0.2, command, cps=cps)
     print_lines(cast, start, ["[not run - shown for illustration only]"], until=seconds)
+    cast.hold(seconds)
     return cast

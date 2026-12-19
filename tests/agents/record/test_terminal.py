@@ -96,3 +96,18 @@ def test_a_clip_is_sized_to_its_output():
     step = {**STEP, "stdout_tail": "z" * 95}
     cast = terminal_clip("npm test", step, seconds=8.0)
     assert cast.width == 95
+
+
+def test_clips_last_as_long_as_their_shot():
+    from showcase.agents.record.terminal import simulated_clip, terminal_clip
+    assert terminal_clip("npm test", STEP, seconds=8.0).duration == 8.0
+    assert simulated_clip("npm start", None, seconds=6.0).duration == 6.0
+
+
+def test_a_secret_in_a_hand_edited_command_is_masked():
+    from showcase.agents.record.terminal import simulated_clip, terminal_clip
+    key = "ghp_" + "a" * 36
+    for cast in (terminal_clip(f"curl -H 'token {key}' x", STEP, seconds=8.0),
+                 simulated_clip(f"export T={key}", f"needs {key}", seconds=6.0)):
+        text = screen(cast) + cast.title
+        assert key not in text and "[REDACTED]" in text
