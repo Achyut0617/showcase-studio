@@ -1,5 +1,5 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| voice."""
+| export | voice."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from showcase import __version__
 from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStage
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
+from showcase.agents.export import export_video
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.runner.stage import RUN_REPORT
@@ -245,6 +246,7 @@ def _parser() -> argparse.ArgumentParser:
         ("reset", "mark a stage and every later one pending so resume re-runs them"),
         ("docs", "re-write the docs pages from the job's analysis (e.g. after editing brief.json)"),
         ("demo", "re-plan the demo (demo_script.json), or --check a hand-edited one"),
+        ("export", "render a local MP4 and subtitles from a recorded job"),
         ("record", "record the demo's terminal and code clips again, or --check them"),
     ):
         sp = sub.add_parser(name, help=help_text)
@@ -261,6 +263,8 @@ def _parser() -> argparse.ArgumentParser:
         if name == "record":
             sp.add_argument("--check", action="store_true",
                             help="only check the job's clips, change nothing")
+        if name == "export":
+            sp.add_argument("--silent", action="store_true", help="skip spoken narration")
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
@@ -315,6 +319,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"next: showcase resume {job.path}")
             elif args.command == "demo":
                 return _demo(job, args.check)
+            elif args.command == "export":
+                print(f"preview: {export_video(job, silent=args.silent)}")
             elif args.command == "record":
                 return _record(job, args.check)
             elif args.command == "docs":
