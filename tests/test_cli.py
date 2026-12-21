@@ -459,3 +459,58 @@ def test_demo_check_without_a_plan(tmp_path, capsys, sample_source):
     job_dir = next(jobs.iterdir())
     assert main(["demo", str(job_dir), "--check"]) == 2
     assert "no demo_script.json yet" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("raw", [
+    "{broken",
+    "[]",
+    "{}",
+    '{"approved_by":"  ","approved_at":"2026-12-21T10:00:00"}',
+    '{"approved_by":"reviewer","approved_at":"bad date"}',
+])
+def test_damaged_approval_blocks_publish_until_reapproved(tmp_path, sample_source, capsys, raw):
+    from showcase.core.job import Job
+    from showcase.core.orchestrator import run_job
+    from showcase.core.stages import PublishStage
+
+    job = Job.create(sample_source, tmp_path)
+    path = str(job.path)
+    (job.path / "publish" / "approval.json").write_text(raw, encoding="utf-8")
+    stages = [PublishStage("publish")]
+    assert run_job(job, stages) == "waiting_approval"
+    assert not (job.path / "logs" / "publish.log").exists()
+    assert main(["status", path]) == 0
+    assert "approval: not approved" in capsys.readouterr().out
+    assert main(["status", path, "--json"]) == 0
+    assert "error" in json.loads(capsys.readouterr().out)["approval"]
+    assert main(["list", "--jobs-dir", str(tmp_path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["approved"] is False
+    assert main(["approve", path, "--by", "reviewer"]) == 0
+    assert run_job(job, stages) == "done"
+
+
+def test_list_keeps_healthy_jobs_when_one_duration_is_invalid(tmp_path, sample_source, capsys):
+    from showcase.core.job import Job
+
+    good = Job.create(sample_source, tmp_path)
+    bad = Job.create(sample_source, tmp_path)
+    bad.stages["run"] = {"status": "done", "seconds": "unknown"}
+    bad.save()
+    assert main(["list", "--jobs-dir", str(tmp_path), "--json"]) == 0
+    rows = {row["job"]: row for row in json.loads(capsys.readouterr().out)}
+    assert rows[str(good.path)]["total_seconds"] == 0
+    assert "invalid duration" in rows[str(bad.path)]["error"]
+
+
+def test_invalid_simulation_flag_cannot_claim_a_real_run(tmp_path, sample_source, capsys):
+    from showcase.core.job import Job
+
+    job = Job.create(sample_source, tmp_path)
+    job.set_stage("run", "done")
+    (job.path / "run_report.json").write_text(
+        '{"simulated":null,"reason":"ok"}', encoding="utf-8"
+    )
+    assert main(["status", str(job.path), "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)["run"]
+    assert report["simulated"] is True
+    assert "unreadable" in report["reason"]

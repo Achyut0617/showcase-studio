@@ -103,6 +103,12 @@ the repo, not the branch.
 `reset` also withdraws any approval: the output is about to change, so it has to be
 reviewed and approved again before `publish` will run.
 
+If `showcase status <job>` flags an invalid approval, review the output again and run
+`showcase approve <job> --by "Your Name"`, then `showcase resume <job>`.
+The gate checks for a nonblank reviewer and a timestamp in `publish/approval.json`.
+This local record does not authenticate the reviewer. The current publish stage
+only writes a log entry.
+
 Jobs go to `./jobs` unless `--jobs-dir` or the `SHOWCASE_JOBS_DIR` environment variable
 says otherwise. `status` prints the job's source, each stage's state, how long each finished stage took,
 the total time, the next stage to run and who approved the job.

@@ -22,7 +22,14 @@ from showcase.core.doctor import run_checks
 from showcase.core.job import Job, JobError
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.settings import load_env_file
-from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, PublishStage, StubStage, default_stages
+from showcase.core.stages import (
+    APPROVAL_FILE,
+    STAGE_ORDER,
+    PublishStage,
+    StubStage,
+    default_stages,
+    read_approval,
+)
 from showcase.voice_capture import commands as voice
 
 
@@ -55,11 +62,9 @@ def _print_status(job: Job, final: str | None = None) -> None:
 
 def _status_json(job: Job) -> str:
     """Machine-readable status for scripts and the nightly tracker."""
-    file = job.path / "publish" / APPROVAL_FILE
-    try:
-        approval = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None
-    except (ValueError, OSError):
-        approval = {"error": f"{APPROVAL_FILE} unreadable"}
+    approval = read_approval(job)
+    if approval is None and (job.path / "publish" / APPROVAL_FILE).exists():
+        approval = {"error": f"{APPROVAL_FILE} invalid or unreadable"}
     return json.dumps(
         {
             "job": str(job.path),
@@ -92,7 +97,9 @@ def _run_summary(job: Job) -> dict | None:
         return None
     try:
         report = json.loads(file.read_text(encoding="utf-8"))
-        return {"simulated": bool(report["simulated"]), "reason": str(report["reason"])}
+        if not isinstance(report["simulated"], bool) or not isinstance(report["reason"], str):
+            raise ValueError("invalid run report")
+        return {"simulated": report["simulated"], "reason": report["reason"]}
     except (ValueError, KeyError, TypeError, OSError):
         return {"simulated": True, "reason": f"{RUN_REPORT} unreadable"}
 
@@ -106,14 +113,12 @@ def _run_line(job: Job) -> str | None:
 
 
 def _approval_line(job: Job) -> str:
-    file = job.path / "publish" / APPROVAL_FILE
-    if not file.is_file():
-        return "not yet approved"
-    try:
-        record = json.loads(file.read_text(encoding="utf-8"))
+    record = read_approval(job)
+    if record is not None:
         return f"approved by {record['approved_by']} at {record['approved_at']}"
-    except (ValueError, KeyError, TypeError, OSError):
-        return f"approved ({APPROVAL_FILE} unreadable)"
+    if (job.path / "publish" / APPROVAL_FILE).exists():
+        return f"not approved ({APPROVAL_FILE} invalid or unreadable)"
+    return "not yet approved"
 
 
 def _job_files(jobs_dir: Path) -> list[Path]:
@@ -136,7 +141,7 @@ def _list_json(jobs_dir: Path) -> str:
             "next_stage": job.next_stage(STAGE_ORDER),
             **_progress(job),
             "total_seconds": job.total_seconds(),
-            "approved": (job.path / "publish" / APPROVAL_FILE).is_file(),
+            "approved": read_approval(job) is not None,
         })
     return json.dumps(out, indent=2)
 
@@ -154,7 +159,7 @@ def _list_jobs(jobs_dir: Path) -> None:
             continue
         current = job.next_stage(STAGE_ORDER)
         state = f"{current}: {job.status_of(current)}" if current else "done"
-        approved = "  approved" if (job.path / "publish" / APPROVAL_FILE).is_file() else ""
+        approved = "  approved" if read_approval(job) is not None else ""
         print(f"  {job.path.name:<40} {state:<28} {job.total_seconds():>7.1f}s{approved}")
 
 

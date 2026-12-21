@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from collections.abc import Iterable, Sequence
@@ -63,7 +64,14 @@ class Job:
         file = path / JOB_FILE
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
-            for name, entry in dict(data.get("stages", {})).items():
+            stages = data.get("stages", {})
+            if not isinstance(stages, dict):
+                raise ValueError("stages must be an object")
+            for name, entry in stages.items():
+                seconds = entry.get("seconds", 0)
+                if (type(seconds) not in (int, float) or seconds < 0
+                        or not math.isfinite(seconds)):
+                    raise ValueError(f"stage {name!r} has an invalid duration")
                 if entry.get("status") not in STATUSES:
                     raise ValueError(f"stage {name!r} has unknown status {entry.get('status')!r}")
             return cls(
@@ -71,11 +79,11 @@ class Job:
                 project_name=data["project_name"],
                 source=data["source"],
                 created_at=data["created_at"],
-                stages=dict(data.get("stages", {})),
+                stages=stages,
             )
         except FileNotFoundError as exc:
             raise JobError(f"no {JOB_FILE} found in {path}") from exc
-        except (json.JSONDecodeError, KeyError, TypeError, AttributeError, ValueError) as exc:
+        except (KeyError, TypeError, AttributeError, ValueError, OverflowError, OSError) as exc:
             raise JobError(f"{file} is not a valid {JOB_FILE}: {exc}") from exc
 
     def save(self) -> None:

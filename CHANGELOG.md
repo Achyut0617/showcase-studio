@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Job status and approval
+- Invalid review records keep the publish gate closed and appear unapproved in job lists.
+- A damaged stage duration no longer breaks the entire job list. Invalid simulation flags
+  are reported as unreadable instead of being interpreted as evidence of a real run.
+
 ### Record (S2b)
 - New `record` stage, run after `plan_demo`: every `terminal` and `code` shot in
   `demo_script.json` becomes an asciicast v2 clip in `clips/`, listed in `clips.json`

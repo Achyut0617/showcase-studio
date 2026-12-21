@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import Protocol
 
@@ -30,6 +31,25 @@ STAGE_ORDER: tuple[str, ...] = (
 APPROVAL_FILE = "approval.json"
 
 
+def read_approval(job: Job) -> dict | None:
+    """Return a valid local review record. Missing or damaged files grant no approval."""
+    path = job.path / "publish" / APPROVAL_FILE
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict):
+            return None
+        reviewer = record.get("approved_by")
+        stamp = record.get("approved_at")
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            return None
+        if not isinstance(stamp, str) or "T" not in stamp:
+            return None
+        datetime.fromisoformat(stamp)
+    except (OSError, ValueError):
+        return None
+    return record
+
+
 class Stage(Protocol):
     name: str
 
@@ -54,10 +74,10 @@ class StubStage:
 
 
 class PublishStage(StubStage):
-    """Refuses to run until publish/approval.json exists: nothing goes public unreviewed."""
+    """Refuses to run until publish/approval.json contains a valid review record."""
 
     def run(self, job: Job) -> None:
-        if not (job.path / "publish" / APPROVAL_FILE).exists():
+        if read_approval(job) is None:
             raise ApprovalRequired("waiting for approval: run `showcase approve <job>`")
         super().run(job)
 
