@@ -1,0 +1,22 @@
+# Layer on docker-compose.yml. The model server has no published host port.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - showcase-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  showcase:
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      SHOWCASE_LLM_PROVIDER: ollama
+      SHOWCASE_OLLAMA_HOST: ollama
+      SHOWCASE_LLM_MODEL: ${SHOWCASE_LOCAL_MODEL:-qwen2.5:3b}
+      SHOWCASE_JOBS_DIR: /data/jobs
+volumes:
+  showcase-models:
