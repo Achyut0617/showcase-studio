@@ -39,12 +39,15 @@ def run_checks(
     environ = os.environ if environ is None else environ
     py = f"{version[0]}.{version[1]}"
     box = sandbox(image)
+    local = environ.get("SHOWCASE_LLM_PROVIDER", "").strip().lower() == "ollama"
     return [
         Check("python", version >= (3, 11), f"Python {py}", "install Python 3.11 or newer"),
         Check("git", bool(which("git")), "clones GitHub projects for `showcase run`",
               "install git"),
         Check("sandbox", box.ok, f"runs projects for real ({box.reason})", box.fix,
               required=False),
+        Check("llm", True, f"Ollama configured ({llm_model(environ)}), service not probed",
+              "", required=False) if local else
         Check("llm", bool(llm_api_key(environ)),
               f"writes the project brief with Gemini ({llm_model(environ)})",
               "get a free key at https://aistudio.google.com/apikey and add "
