@@ -2,8 +2,8 @@
 
 ``load_env_file`` reads ``KEY=value`` lines into the environment without overwriting
 anything already set, so a real environment variable always wins over ``.env``.
-``llm_from_env`` builds the model client chosen in D-001, or returns None when no API
-key is set, in which case the analyze stage skips the brief.
+``llm_from_env`` builds the model client chosen in D-001, or returns None when no Gemini API
+key is set for the default provider, in which case the analyze stage skips the brief.
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ from pathlib import Path
 
 from showcase.core.gemini import DEFAULT_MODEL, GeminiClient
 from showcase.core.llm import LLMClient, Price
+from showcase.core.ollama import DEFAULT_LOCAL_MODEL, OllamaClient
 
-PROVIDERS = ("gemini",)
+PROVIDERS = ("gemini", "ollama")
 
 
 def parse_env_text(text: str) -> dict[str, str]:
@@ -73,7 +74,9 @@ def _price(environ: Mapping[str, str]) -> Price | None:
 
 def llm_model(environ: Mapping[str, str] | None = None) -> str:
     environ = os.environ if environ is None else environ
-    return environ.get("SHOWCASE_LLM_MODEL", "").strip() or DEFAULT_MODEL
+    local = environ.get("SHOWCASE_LLM_PROVIDER", "").strip().lower() == "ollama"
+    default = DEFAULT_LOCAL_MODEL if local else DEFAULT_MODEL
+    return environ.get("SHOWCASE_LLM_MODEL", "").strip() or default
 
 
 def llm_api_key(environ: Mapping[str, str] | None = None) -> str:
@@ -91,6 +94,9 @@ def llm_from_env(environ: Mapping[str, str] | None = None) -> LLMClient | None:
         raise ValueError(
             f"unknown SHOWCASE_LLM_PROVIDER {provider!r}; expected one of {', '.join(PROVIDERS)}"
         )
+    if provider == "ollama":
+        host = environ.get("SHOWCASE_OLLAMA_HOST", "").strip() or "127.0.0.1"
+        return OllamaClient(llm_model(environ), host)
     key = llm_api_key(environ)
     if not key:
         return None
