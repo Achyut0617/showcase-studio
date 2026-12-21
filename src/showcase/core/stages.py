@@ -9,6 +9,7 @@ from typing import Protocol
 from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.demo.stage import PlanDemoStage
 from showcase.agents.docs.writer import WriteDocsStage
+from showcase.agents.narration import WriteScriptStage
 from showcase.agents.record.stage import RecordStage
 from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
@@ -89,6 +90,7 @@ def default_stages() -> list[Stage]:
         "run": RunStage(),
         "plan_demo": PlanDemoStage(),
         "record": RecordStage(),
+        "write_script": WriteScriptStage(),
         "publish": PublishStage("publish"),
     }
     return [real.get(n) or StubStage(n) for n in STAGE_ORDER]
