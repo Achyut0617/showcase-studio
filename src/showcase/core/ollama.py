@@ -1,0 +1,45 @@
+"""Local brief generation using Ollama's non-streaming chat API."""
+
+import json
+from dataclasses import asdict
+from http.client import HTTPConnection, HTTPException
+
+from showcase.core.llm import LLMResult, Message, Price, Usage
+
+DEFAULT_LOCAL_MODEL = "qwen2.5:3b"
+
+
+class OllamaClient:
+    price = Price(0, 0)
+
+    def __init__(self, model: str = DEFAULT_LOCAL_MODEL, host: str = "127.0.0.1"):
+        if host not in {"127.0.0.1", "localhost", "ollama"}:
+            raise ValueError("SHOWCASE_OLLAMA_HOST must be 127.0.0.1, localhost or ollama")
+        self.host = host
+        self.model = model
+
+    def complete(self, messages: list[Message], *, max_tokens: int = 2048) -> LLMResult:
+        payload = {
+            "model": self.model, "stream": False, "format": "json",
+            "messages": [asdict(m) for m in messages],
+            "options": {"temperature": 0, "num_predict": max_tokens},
+        }
+        conn = HTTPConnection(self.host, 11434, timeout=180)
+        try:
+            conn.request("POST", "/api/chat", json.dumps(payload),
+                         {"Content-Type": "application/json"})
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError(f"Ollama HTTP {response.status}. Check ollama pull {self.model}")
+            data = json.loads(response.read(4_000_001))
+            content = data["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Ollama returned empty content")
+            usage = Usage(int(data.get("prompt_eval_count", 0)), int(data.get("eval_count", 0)))
+            return LLMResult(content, self.model, usage)
+        except (HTTPException, OSError) as exc:
+            raise ValueError("Cannot reach Ollama. Check the service on port 11434.") from exc
+        except (KeyError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Unexpected Ollama chat response") from exc
+        finally:
+            conn.close()
