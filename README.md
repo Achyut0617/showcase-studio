@@ -1,14 +1,23 @@
 # Project Showcase Studio
 
-A hybrid multi-agent system that turns any codebase into a full technical showcase:
-a deep explanation, documentation, a step-by-step tutorial, and a narrated demo video
-in the author's own (cloned) voice — published only after the author approves it.
+Showcase Studio turns a repository into technical documentation, a tutorial and
+a local 720p MP4 walkthrough. The video uses chapter cards, recorded terminal
+and code snapshots, subtitles and optional offline English narration.
+
+[Build a local preview](docs/local-preview.md) · [Model options](#the-llm)
+
+```bash
+showcase run ./my-project --until write_script
+showcase export JOB --silent  # replace JOB with the printed job path
+```
+
+Voice cloning, full-motion editing and automatic publishing remain planned.
 
 > **Status:** Stage 1 — Understand + Write, in progress; Stage 2 (Run + Record) started.
 > The orchestrator, job folder, resumable pipeline, approval gate and Docker sandbox are in
 > place. The `analyze` stage fetches the project and writes `ingest.json` (file tree,
 > languages, manifests, sensitive files) and `code_map.json` (symbols, dependency graph,
-> Python call graph, entry points, hub modules). With a Gemini API key in `.env` it also
+> Python call graph, entry points, hub modules). With Gemini or local Ollama configured it also
 > writes `brief.json` / `brief.md` (see [The LLM](#the-llm)); without one that step is
 > skipped. The `write_docs` stage turns that analysis into `docs/README.md`, `SETUP.md`,
 > `ARCHITECTURE.md` and `TUTORIAL.md`. Anything only the LLM brief could say is left as a
@@ -17,7 +26,8 @@ in the author's own (cloned) voice — published only after the author approves 
 > `simulated: true` and why. The `plan_demo` stage turns all of that into
 > `demo_script.json`, the chapter-by-chapter plan the recorder will film, with a readable
 > copy in `demo_plan.md`. The `record` stage turns the plan's terminal and code shots into
-asciinema clips in `clips/`, listed in `clips.json`. Every other agent is still a stub. **Voice capture**
+> asciinema clips in `clips/`, listed in `clips.json`. The `write_script` stage drafts
+> narration and subtitles. Run `showcase export JOB` separately for video. **Voice capture**
 > (`showcase voice`) takes a speaker from a reading script with a consent line to a checked,
 > consented dataset ready for the voice clone.
 
@@ -123,9 +133,8 @@ docker build -t showcase-sandbox:base sandbox/
 
 ## The LLM
 
-Decision D-001: plain Python with no agent framework, calling Google's Gemini API on the
-free tier. Every agent goes through `core/llm.py`, so the provider is one adapter class
-(`core/gemini.py`, standard library only).
+Gemini is the default. For a local brief, follow the [Ollama setup](docs/local-preview.md).
+Both providers use the shared usage log and brief validation.
 
 ```bash
 cp .env.example .env            # then put your key after GEMINI_API_KEY=
@@ -138,8 +147,9 @@ passes `.env` in too.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | (none) | without it the brief is skipped and every other step still runs; `GOOGLE_API_KEY` is read when it is empty |
-| `SHOWCASE_LLM_MODEL` | `gemini-3.5-flash-lite` | any Gemini model name |
+| `GEMINI_API_KEY` | (none) | without it the Gemini brief is skipped and every other step still runs; `GOOGLE_API_KEY` is read when it is empty |
+| `SHOWCASE_LLM_PROVIDER` | `gemini` | `gemini` or `ollama` |
+| `SHOWCASE_LLM_MODEL` | `gemini-3.5-flash-lite` or `qwen2.5:3b` | model name for the selected provider |
 | `SHOWCASE_LLM_PRICE_IN` / `_OUT` | from a built-in table | paid-tier USD per million tokens, only for models not in the table |
 
 Free-tier calls cost nothing. The usage log (`logs/llm_usage.jsonl` in each job) still

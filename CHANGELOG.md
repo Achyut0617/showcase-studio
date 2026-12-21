@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-### Job status and approval
-- Invalid review records keep the publish gate closed and appear unapproved in job lists.
-- A damaged stage duration no longer breaks the entire job list. Invalid simulation flags
-  are reported as unreadable instead of being interpreted as evidence of a real run.
+### Local walkthroughs
+- Add optional Ollama analysis and a Compose overlay for local model weights.
+- Generate a narration timeline, a text script and SRT/WebVTT drafts after recording.
+- Render verified 720p slide previews with `showcase export JOB` or `--silent`.
+  See the [local preview guide](docs/local-preview.md).
 
 ### Record (S2b)
 - New `record` stage, run after `plan_demo`: every `terminal` and `code` shot in
