@@ -20,4 +20,8 @@ def inspect_video(path: Path, expected: float) -> dict:
         duration = float(stream["duration"])
         if not math.isfinite(duration) or abs(duration - expected) > 0.25:
             raise ValueError(f"Unexpected {kind} duration {duration}, planned {expected}")
+    video = streams["video"]
+    if (video.get("width"), video.get("height")) != (1280, 720):
+        width, height = video.get("width"), video.get("height")
+        raise ValueError(f"Expected 1280x720 video, got {width}x{height}")
     return streams
