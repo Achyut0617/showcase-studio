@@ -29,3 +29,14 @@ def test_preview_summary_counts_simulation_and_duration():
         "simulated_shot_count": 1,
         "duration_seconds": 4.12,
     }
+
+
+
+def test_preflight_does_not_create_preview(monkeypatch, tmp_path):
+    job = SimpleNamespace(path=tmp_path, status_of=lambda stage: "done")
+    monkeypatch.setattr(export.shutil, "which", lambda name: name)
+    monkeypatch.setattr(export, "timeline", lambda root: [
+        {"seconds": 2.0, "simulated": False, "missing": False},
+    ])
+    assert export.preflight_preview(job, silent=True)["shot_count"] == 1
+    assert not (tmp_path / "video").exists()

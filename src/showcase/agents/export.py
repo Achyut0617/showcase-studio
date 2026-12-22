@@ -42,6 +42,15 @@ def summarize_rows(rows: list[dict]) -> dict:
     }
 
 
+def preflight_preview(job: Job, *, silent: bool = False) -> dict:
+    """Validate export prerequisites without writing a preview."""
+    preview_prerequisites(job, silent=silent)
+    try:
+        return summarize_rows(preview_rows(job.path))
+    except (OSError, KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"Preview check failed: {exc}") from exc
+
+
 def export_video(job: Job, *, silent: bool = False) -> Path:
     preview_prerequisites(job, silent=silent)
     video = job.path / "video"

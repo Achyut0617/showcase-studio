@@ -13,7 +13,7 @@ from showcase import __version__
 from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStage
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
-from showcase.agents.export import export_video
+from showcase.agents.export import export_video, preflight_preview
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.runner.stage import RUN_REPORT
@@ -265,6 +265,8 @@ def _parser() -> argparse.ArgumentParser:
                             help="only check the job's clips, change nothing")
         if name == "export":
             sp.add_argument("--silent", action="store_true", help="skip spoken narration")
+            sp.add_argument("--check", action="store_true",
+                            help="check tools and shots without rendering")
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
@@ -320,7 +322,13 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "demo":
                 return _demo(job, args.check)
             elif args.command == "export":
-                print(f"preview: {export_video(job, silent=args.silent)}")
+                if args.check:
+                    summary = preflight_preview(job, silent=args.silent)
+                    print(f"preview ready: {summary['shot_count']} shots "
+                          f"({summary['simulated_shot_count']} simulated), "
+                          f"{summary['duration_seconds']:.2f}s planned")
+                else:
+                    print(f"preview: {export_video(job, silent=args.silent)}")
             elif args.command == "record":
                 return _record(job, args.check)
             elif args.command == "docs":
