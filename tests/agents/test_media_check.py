@@ -20,3 +20,11 @@ def test_wrong_resolution_is_rejected(monkeypatch, tmp_path):
     _mock_probe(monkeypatch, width=640)
     with pytest.raises(ValueError, match="Expected 1280x720 video"):
         media_check.inspect_video(tmp_path / "movie.mp4", 4)
+
+
+
+@pytest.mark.parametrize("duration", [None, "", "N/A"])
+def test_invalid_duration_identifies_the_stream(monkeypatch, tmp_path, duration):
+    _mock_probe(monkeypatch, video_duration=duration)
+    with pytest.raises(ValueError, match="invalid video stream duration"):
+        media_check.inspect_video(tmp_path / "movie.mp4", 4)
