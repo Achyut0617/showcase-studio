@@ -76,6 +76,7 @@ def export_video(job: Job, *, silent: bool = False) -> Path:
                 "voice": "silent" if silent else "espeak-ng",
                 "streams": streams,
                 "shots": rows,
+                "summary": summarize_rows(rows),
                 "simulated": any(r["simulated"] for r in rows),
             }
             (out / "review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

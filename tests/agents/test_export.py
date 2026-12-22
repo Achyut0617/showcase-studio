@@ -29,6 +29,8 @@ def test_silent_export(tmp_path, sample_source):
     assert report["schema_version"] == 1
     assert report["voice"] == "silent"
     seconds = sum(row["seconds"] for row in report["shots"])
+    assert report["summary"]["shot_count"] == len(report["shots"])
+    assert report["summary"]["duration_seconds"] == pytest.approx(seconds)
     streams = inspect_video(folder / "showcase.mp4", seconds)
     assert streams["video"]["width"] == 1280
     assert (folder / "showcase.srt").is_file()
