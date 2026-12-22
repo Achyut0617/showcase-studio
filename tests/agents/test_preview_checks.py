@@ -19,3 +19,13 @@ def test_missing_clip_error_names_affected_shots(monkeypatch, tmp_path):
     monkeypatch.setattr(export, "timeline", lambda root: rows)
     with pytest.raises(ValueError, match=r"Build \(shot 1\)"):
         export.preview_rows(tmp_path)
+
+
+
+def test_preview_summary_counts_simulation_and_duration():
+    rows = [{"seconds": 2.04, "simulated": True}, {"seconds": 2.08, "simulated": False}]
+    assert export.summarize_rows(rows) == {
+        "shot_count": 2,
+        "simulated_shot_count": 1,
+        "duration_seconds": 4.12,
+    }

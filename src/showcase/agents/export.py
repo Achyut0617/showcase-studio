@@ -34,6 +34,14 @@ def preview_rows(root: Path) -> list[dict]:
     return rows
 
 
+def summarize_rows(rows: list[dict]) -> dict:
+    return {
+        "shot_count": len(rows),
+        "simulated_shot_count": sum(row["simulated"] for row in rows),
+        "duration_seconds": round(sum(row["seconds"] for row in rows), 3),
+    }
+
+
 def export_video(job: Job, *, silent: bool = False) -> Path:
     preview_prerequisites(job, silent=silent)
     video = job.path / "video"
