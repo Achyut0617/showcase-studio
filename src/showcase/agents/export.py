@@ -10,11 +10,9 @@ from uuid import uuid4
 from showcase.agents.captions import captions
 from showcase.agents.encode import encode
 from showcase.agents.media_check import inspect_video
+from showcase.agents.preview_bundle import PREVIEW_SCHEMA_VERSION, inventory
 from showcase.agents.timeline import timeline
 from showcase.core.job import Job
-
-
-PREVIEW_SCHEMA_VERSION = 1
 
 
 def preview_prerequisites(job: Job, *, silent: bool) -> None:
@@ -77,6 +75,7 @@ def export_video(job: Job, *, silent: bool = False) -> Path:
                 "streams": streams,
                 "shots": rows,
                 "summary": summarize_rows(rows),
+                "artifacts": inventory(out),
                 "simulated": any(r["simulated"] for r in rows),
             }
             (out / "review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
