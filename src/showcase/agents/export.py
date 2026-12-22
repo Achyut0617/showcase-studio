@@ -14,6 +14,9 @@ from showcase.agents.timeline import timeline
 from showcase.core.job import Job
 
 
+PREVIEW_SCHEMA_VERSION = 1
+
+
 def preview_prerequisites(job: Job, *, silent: bool) -> None:
     """Check the recorded stage and the tools required for this voice mode."""
     if job.status_of("record") != "done":
@@ -68,8 +71,13 @@ def export_video(job: Job, *, silent: bool = False) -> Path:
             movie.rename(out / movie.name)
             (out / "showcase.srt").write_text(captions(rows), encoding="utf-8")
             (out / "showcase.vtt").write_text(captions(rows, web=True), encoding="utf-8")
-            report = {"voice": "silent" if silent else "espeak-ng", "streams": streams,
-                      "shots": rows, "simulated": any(r["simulated"] for r in rows)}
+            report = {
+                "schema_version": PREVIEW_SCHEMA_VERSION,
+                "voice": "silent" if silent else "espeak-ng",
+                "streams": streams,
+                "shots": rows,
+                "simulated": any(r["simulated"] for r in rows),
+            }
             (out / "review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
             out.rename(target)
     except subprocess.CalledProcessError as exc:

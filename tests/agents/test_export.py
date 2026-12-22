@@ -26,6 +26,7 @@ def test_silent_export(tmp_path, sample_source):
     assert main(["export", str(job), "--silent"]) == 0
     folder, = (job / "video").glob("preview-*")
     report = json.loads((folder / "review.json").read_text())
+    assert report["schema_version"] == 1
     assert report["voice"] == "silent"
     seconds = sum(row["seconds"] for row in report["shots"])
     streams = inspect_video(folder / "showcase.mp4", seconds)
