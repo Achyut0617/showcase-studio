@@ -11,3 +11,11 @@ def test_silent_mode_does_not_require_speech_tool(monkeypatch):
     export.preview_prerequisites(job, silent=True)
     with pytest.raises(ValueError, match="espeak-ng"):
         export.preview_prerequisites(job, silent=False)
+
+
+
+def test_missing_clip_error_names_affected_shots(monkeypatch, tmp_path):
+    rows = [{"chapter": "Build", "missing": True}, {"chapter": "Run", "missing": False}]
+    monkeypatch.setattr(export, "timeline", lambda root: rows)
+    with pytest.raises(ValueError, match=r"Build \(shot 1\)"):
+        export.preview_rows(tmp_path)

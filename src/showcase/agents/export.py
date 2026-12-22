@@ -24,15 +24,23 @@ def preview_prerequisites(job: Job, *, silent: bool) -> None:
         raise ValueError("Missing export tools: " + ", ".join(missing))
 
 
+def preview_rows(root: Path) -> list[dict]:
+    rows = timeline(root)
+    missing = [f"{r['chapter']} (shot {i})" for i, r in enumerate(rows, 1) if r["missing"]]
+    if missing:
+        affected = ", ".join(missing[:5])
+        suffix = f" and {len(missing) - 5} more" if len(missing) > 5 else ""
+        raise ValueError(f"Missing clips: {affected}{suffix}. Check clips.json and record again.")
+    return rows
+
+
 def export_video(job: Job, *, silent: bool = False) -> Path:
     preview_prerequisites(job, silent=silent)
     video = job.path / "video"
     video.mkdir(exist_ok=True)
     target = video / f"preview-{uuid4().hex[:12]}"
     try:
-        rows = timeline(job.path)
-        if any(r["missing"] for r in rows):
-            raise ValueError("Missing clips. Check clips.json and record again.")
+        rows = preview_rows(job.path)
         with tempfile.TemporaryDirectory(dir=video) as scratch:
             work = Path(scratch)
             encode(job.path, work, rows, silent)
