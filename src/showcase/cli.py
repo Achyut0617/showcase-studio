@@ -267,6 +267,8 @@ def _parser() -> argparse.ArgumentParser:
             sp.add_argument("--silent", action="store_true", help="skip spoken narration")
             sp.add_argument("--check", action="store_true",
                             help="check tools and shots without rendering")
+            sp.add_argument("--json", action="store_true",
+                            help="print check results as JSON (requires --check)")
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
@@ -276,7 +278,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     load_env_file()  # ./.env fills in settings the environment does not already set
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.command == "export" and args.json and not args.check:
+        parser.error("export --json requires --check")
     final = None
     try:
         if args.command == "run":
@@ -324,9 +329,12 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "export":
                 if args.check:
                     summary = preflight_preview(job, silent=args.silent)
-                    print(f"preview ready: {summary['shot_count']} shots "
-                          f"({summary['simulated_shot_count']} simulated), "
-                          f"{summary['duration_seconds']:.2f}s planned")
+                    if args.json:
+                        print(json.dumps(summary))
+                    else:
+                        print(f"preview ready: {summary['shot_count']} shots "
+                              f"({summary['simulated_shot_count']} simulated), "
+                              f"{summary['duration_seconds']:.2f}s planned")
                 else:
                     print(f"preview: {export_video(job, silent=args.silent)}")
             elif args.command == "record":

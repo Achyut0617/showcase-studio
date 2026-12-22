@@ -40,3 +40,13 @@ def test_preflight_does_not_create_preview(monkeypatch, tmp_path):
     ])
     assert export.preflight_preview(job, silent=True)["shot_count"] == 1
     assert not (tmp_path / "video").exists()
+
+
+
+def test_export_json_requires_check(capsys):
+    from showcase.cli import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(["export", "unused", "--json"])
+    assert exc.value.code == 2
+    assert "requires --check" in capsys.readouterr().err
