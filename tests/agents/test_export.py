@@ -19,15 +19,23 @@ def test_filter_keeps_source_text_out_of_commands(tmp_path):
 
 @pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
                     reason="needs FFmpeg")
-def test_silent_export(tmp_path, sample_source):
+def test_silent_export(tmp_path, sample_source, capsys):
     jobs = tmp_path / "jobs"
     assert main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "record"]) == 0
     job = next(jobs.iterdir())
+    capsys.readouterr()
+    assert main(["export", str(job), "--silent", "--check", "--json"]) == 0
+    estimate = json.loads(capsys.readouterr().out)
+    assert not list((job / "video").iterdir())
     assert main(["export", str(job), "--silent"]) == 0
     folder, = (job / "video").glob("preview-*")
     report = json.loads((folder / "review.json").read_text())
+    assert report["schema_version"] == 1
     assert report["voice"] == "silent"
     seconds = sum(row["seconds"] for row in report["shots"])
+    assert report["summary"]["shot_count"] == estimate["shot_count"] == len(report["shots"])
+    assert main(["verify-preview", str(folder)]) == 0
+    assert report["summary"]["duration_seconds"] == pytest.approx(seconds)
     streams = inspect_video(folder / "showcase.mp4", seconds)
     assert streams["video"]["width"] == 1280
     assert (folder / "showcase.srt").is_file()

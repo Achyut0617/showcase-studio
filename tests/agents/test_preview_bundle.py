@@ -1,0 +1,54 @@
+import json
+from hashlib import sha256
+
+import pytest
+
+from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, inventory, verify_preview
+
+
+def test_inventory_contains_only_expected_files(tmp_path):
+    for name in PREVIEW_ARTIFACTS:
+        (tmp_path / name).write_bytes(name.encode())
+    (tmp_path / "unrelated.txt").write_text("ignored")
+    details = inventory(tmp_path)
+    assert set(details) == set(PREVIEW_ARTIFACTS)
+    assert details["showcase.srt"] == {
+        "bytes": len("showcase.srt"),
+        "sha256": sha256(b"showcase.srt").hexdigest(),
+    }
+
+
+
+def _bundle(folder):
+    for name in PREVIEW_ARTIFACTS:
+        (folder / name).write_bytes(b"original")
+    report = {"schema_version": 1, "artifacts": inventory(folder)}
+    (folder / "review.json").write_text(json.dumps(report), encoding="utf-8")
+    return report["artifacts"]
+
+
+def test_verify_detects_same_size_edits(tmp_path):
+    expected = _bundle(tmp_path)
+    assert verify_preview(tmp_path) == expected
+    (tmp_path / "showcase.srt").write_bytes(b"modified")
+    with pytest.raises(ValueError, match="showcase.srt"):
+        verify_preview(tmp_path)
+
+
+def test_verify_rejects_missing_files(tmp_path):
+    _bundle(tmp_path)
+    (tmp_path / "showcase.vtt").unlink()
+    with pytest.raises(ValueError, match="Cannot read showcase.vtt"):
+        verify_preview(tmp_path)
+
+
+
+def test_verify_command_detects_edited_preview(tmp_path, capsys):
+    from showcase.cli import main
+
+    _bundle(tmp_path)
+    assert main(["verify-preview", str(tmp_path)]) == 0
+    assert "preview verified: 3 files" in capsys.readouterr().out
+    (tmp_path / "showcase.mp4").write_bytes(b"not the same")
+    assert main(["verify-preview", str(tmp_path)]) == 2
+    assert "showcase.mp4" in capsys.readouterr().err

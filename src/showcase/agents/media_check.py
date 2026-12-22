@@ -17,7 +17,14 @@ def inspect_video(path: Path, expected: float) -> dict:
         stream = streams.get(kind, {})
         if stream.get("codec_name") != codec:
             raise ValueError(f"Expected a {codec} {kind} stream")
-        duration = float(stream["duration"])
+        try:
+            duration = float(stream["duration"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Missing or invalid {kind} stream duration") from exc
         if not math.isfinite(duration) or abs(duration - expected) > 0.25:
             raise ValueError(f"Unexpected {kind} duration {duration}, planned {expected}")
+    video = streams["video"]
+    if (video.get("width"), video.get("height")) != (1280, 720):
+        width, height = video.get("width"), video.get("height")
+        raise ValueError(f"Expected 1280x720 video, got {width}x{height}")
     return streams
