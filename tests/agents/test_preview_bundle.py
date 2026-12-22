@@ -1,6 +1,9 @@
+import json
 from hashlib import sha256
 
-from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, inventory
+import pytest
+
+from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, inventory, verify_preview
 
 
 def test_inventory_contains_only_expected_files(tmp_path):
@@ -13,3 +16,27 @@ def test_inventory_contains_only_expected_files(tmp_path):
         "bytes": len("showcase.srt"),
         "sha256": sha256(b"showcase.srt").hexdigest(),
     }
+
+
+
+def _bundle(folder):
+    for name in PREVIEW_ARTIFACTS:
+        (folder / name).write_bytes(b"original")
+    report = {"schema_version": 1, "artifacts": inventory(folder)}
+    (folder / "review.json").write_text(json.dumps(report), encoding="utf-8")
+    return report["artifacts"]
+
+
+def test_verify_detects_same_size_edits(tmp_path):
+    expected = _bundle(tmp_path)
+    assert verify_preview(tmp_path) == expected
+    (tmp_path / "showcase.srt").write_bytes(b"modified")
+    with pytest.raises(ValueError, match="showcase.srt"):
+        verify_preview(tmp_path)
+
+
+def test_verify_rejects_missing_files(tmp_path):
+    _bundle(tmp_path)
+    (tmp_path / "showcase.vtt").unlink()
+    with pytest.raises(ValueError, match="Cannot read showcase.vtt"):
+        verify_preview(tmp_path)

@@ -1,5 +1,6 @@
 """Keep the local preview inventory consistent between export and verification."""
 
+import json
 from hashlib import file_digest
 from pathlib import Path
 
@@ -17,3 +18,25 @@ def artifact_details(path: Path) -> dict:
 
 def inventory(folder: Path) -> dict:
     return {name: artifact_details(folder / name) for name in PREVIEW_ARTIFACTS}
+
+
+
+def verify_preview(folder: Path) -> dict:
+    """Check files against the export report; this is not a signature check."""
+    try:
+        report = json.loads((folder / "review.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Could not read preview review.json: {exc}") from exc
+    if not isinstance(report, dict) or report.get("schema_version") != PREVIEW_SCHEMA_VERSION:
+        raise ValueError("Preview format is unsupported; export the job again")
+    expected = report.get("artifacts")
+    if not isinstance(expected, dict) or set(expected) != set(PREVIEW_ARTIFACTS):
+        raise ValueError("Preview report is missing its artifact inventory; export again")
+    for name in PREVIEW_ARTIFACTS:
+        try:
+            actual = artifact_details(folder / name)
+        except OSError as exc:
+            raise ValueError(f"Cannot read {name}: {exc}") from exc
+        if actual != expected[name]:
+            raise ValueError(f"Preview file differs from its recorded checksum or size: {name}")
+    return expected
