@@ -1,5 +1,5 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| export | voice."""
+| export | verify-preview | voice."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStag
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.export import export_video, preflight_preview
+from showcase.agents.preview_bundle import verify_preview
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.runner.stage import RUN_REPORT
@@ -272,6 +273,8 @@ def _parser() -> argparse.ArgumentParser:
         if name == "reset":
             sp.add_argument("--from", dest="from_stage", required=True, choices=STAGE_ORDER,
                             metavar="STAGE", help="first stage to re-run")
+    verify = sub.add_parser("verify-preview", help="check exported files against review.json")
+    verify.add_argument("preview_dir", type=Path)
     voice.add_parser(sub)
     return p
 
@@ -305,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if healthy else 1
         elif args.command == "voice":
             return voice.run(args)
+        elif args.command == "verify-preview":
+            details = verify_preview(args.preview_dir)
+            print(f"preview verified: {len(details)} files in {args.preview_dir}")
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":

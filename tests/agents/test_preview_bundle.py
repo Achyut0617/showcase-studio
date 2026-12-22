@@ -40,3 +40,15 @@ def test_verify_rejects_missing_files(tmp_path):
     (tmp_path / "showcase.vtt").unlink()
     with pytest.raises(ValueError, match="Cannot read showcase.vtt"):
         verify_preview(tmp_path)
+
+
+
+def test_verify_command_detects_edited_preview(tmp_path, capsys):
+    from showcase.cli import main
+
+    _bundle(tmp_path)
+    assert main(["verify-preview", str(tmp_path)]) == 0
+    assert "preview verified: 3 files" in capsys.readouterr().out
+    (tmp_path / "showcase.mp4").write_bytes(b"not the same")
+    assert main(["verify-preview", str(tmp_path)]) == 2
+    assert "showcase.mp4" in capsys.readouterr().err
