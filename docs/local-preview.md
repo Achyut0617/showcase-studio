@@ -18,11 +18,19 @@ Docker image already includes them. FFmpeg needs drawtext, libx264 and AAC.
 ```bash
 showcase demo JOB --check
 showcase record JOB --check
+showcase export JOB --check
+showcase export JOB --silent --check --json
 showcase export JOB
 showcase export JOB --silent
+showcase verify-preview JOB/video/preview-<id>
 ```
 
-The first export uses a generic English eSpeak NG voice. The second includes a
+Preflight checks the recording, timeline and required tools without writing files.
+Its duration is an estimate: render timing can grow to fit the voice track and
+video frames. JSON preflight prints a summary on success and exits nonzero on
+failure. Copy the actual preview folder printed by export to the verify command.
+
+The first render uses a generic English eSpeak NG voice. The silent render includes a
 silent audio track. Neither reads voice samples. Both are private previews.
 Review the recorded output for sensitive information before sharing anything.
 
@@ -46,6 +54,11 @@ Export requires a completed record stage. For missing clips, inspect
 `showcase reset JOB --from record` and `showcase resume JOB --until write_script`.
 This withdraws approval and regenerates the clips and drafts. Old previews remain
 on disk. Export does not approve, publish or upload files.
+
+To check a stored or copied preview, run `showcase verify-preview` on the folder
+containing `review.json`. It compares three media files with the recorded sizes
+and SHA-256 checksums. It does not authenticate the report or certify the content.
+Older bundles without an inventory need to be exported again before verification.
 
 ## Optional local model for the analysis brief
 

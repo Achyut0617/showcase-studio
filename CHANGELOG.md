@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Local walkthroughs
+- Check export requirements without rendering with `showcase export JOB --check`.
+- Record final duration, shot counts and checksums in each preview report.
+- Run `showcase verify-preview` to check the media files in a preview bundle.
 - Add optional Ollama analysis and a Compose overlay for local model weights.
 - Generate a narration timeline, a text script and SRT/WebVTT drafts after recording.
 - Render verified 720p slide previews with `showcase export JOB` or `--silent`.
