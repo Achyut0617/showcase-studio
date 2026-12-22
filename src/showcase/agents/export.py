@@ -14,13 +14,18 @@ from showcase.agents.timeline import timeline
 from showcase.core.job import Job
 
 
-def export_video(job: Job, *, silent: bool = False) -> Path:
+def preview_prerequisites(job: Job, *, silent: bool) -> None:
+    """Check the recorded stage and the tools required for this voice mode."""
     if job.status_of("record") != "done":
         raise ValueError("Complete the record stage before exporting")
     tools = ["ffmpeg", "ffprobe"] + ([] if silent else ["espeak-ng"])
     missing = [name for name in tools if not shutil.which(name)]
     if missing:
         raise ValueError("Missing export tools: " + ", ".join(missing))
+
+
+def export_video(job: Job, *, silent: bool = False) -> Path:
+    preview_prerequisites(job, silent=silent)
     video = job.path / "video"
     video.mkdir(exist_ok=True)
     target = video / f"preview-{uuid4().hex[:12]}"
