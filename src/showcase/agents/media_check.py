@@ -7,12 +7,25 @@ from pathlib import Path
 
 
 def inspect_video(path: Path, expected: float) -> dict:
+    if not math.isfinite(expected) or expected <= 0:
+        raise ValueError("Invalid planned duration")
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-of", "json", "-show_entries",
          "stream=codec_type,codec_name,width,height,duration", str(path.resolve())],
         timeout=30, check=True, capture_output=True,
     )
-    streams = {s["codec_type"]: s for s in json.loads(result.stdout)["streams"]}
+    try:
+        raw = json.loads(result.stdout)["streams"]
+        streams = {}
+        if not isinstance(raw, list):
+            raise TypeError("expected a stream list")
+        for stream in raw:
+            kind = stream["codec_type"]
+            if kind not in ("audio", "video") or kind in streams:
+                raise ValueError(f"Unexpected or duplicate {kind} stream")
+            streams[kind] = stream
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Invalid FFprobe stream metadata") from exc
     for kind, codec in (("video", "h264"), ("audio", "aac")):
         stream = streams.get(kind, {})
         if stream.get("codec_name") != codec:
