@@ -27,8 +27,8 @@ def review_shots(report: dict) -> list[dict]:
                 or shot["missing"]):
             raise ValueError(f"Invalid or missing shot metadata at shot {number}")
         seconds = shot.get("seconds")
-        if (type(seconds) not in (int, float) or not math.isfinite(seconds)
-                or seconds <= 0 or round(seconds * 1000) <= 0):
+        if (type(seconds) not in (int, float) or not 0 < seconds <= 86400
+                or not math.isfinite(seconds) or round(seconds * 1000) <= 0):
             raise ValueError(f"Invalid duration at shot {number}")
         result.append({key: shot[key] for key in (
             "chapter", "kind", "text", "seconds", "simulated",
@@ -61,3 +61,33 @@ def chapters_for(shots: list[dict]) -> list[dict]:
         chapter["shot_count"] += 1
         chapter["simulated_shot_count"] += int(shot["simulated"])
     return chapters
+
+
+def inspect_preview(folder: Path) -> dict:
+    """Return a verified, portable review summary with no source paths."""
+    report = read_preview(folder)
+    shots = timed_shots(review_shots(report))
+    simulated = sum(shot["simulated"] for shot in shots)
+    duration_ms = shots[-1]["end_ms"]
+    summary = report.get("summary")
+    duration = summary.get("duration_seconds") if isinstance(summary, dict) else None
+    if (not isinstance(summary, dict)
+            or type(summary.get("shot_count")) is not int
+            or summary["shot_count"] != len(shots)
+            or type(summary.get("simulated_shot_count")) is not int
+            or summary["simulated_shot_count"] != simulated
+            or type(duration) not in (int, float)
+            or not 0 < duration <= 86400 * len(shots)
+            or round(duration * 1000) != duration_ms
+            or report.get("simulated") is not bool(simulated)
+            or report.get("voice") not in ("silent", "espeak-ng")):
+        raise ValueError("Preview report summary disagrees with its shots")
+    return {
+        "schema_version": report["schema_version"],
+        "voice": report["voice"],
+        "shot_count": len(shots),
+        "simulated_shot_count": simulated,
+        "duration_ms": duration_ms,
+        "chapters": chapters_for(shots),
+        "shots": shots,
+    }

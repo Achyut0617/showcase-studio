@@ -97,3 +97,30 @@ def test_group_chapters_preserves_contiguous_ranges(preview):
         ("Intro", 1, 0, 2000), ("Run", 2, 2000, 6080), ("Intro", 1, 6080, 8080),
     ]
     assert groups[1]["simulated_shot_count"] == 1
+
+
+def test_inspect_preview_summarizes_verified_shots(preview):
+    from showcase.agents.preview_review import inspect_preview
+
+    folder, _ = preview
+    summary = inspect_preview(folder)
+    assert summary["duration_ms"] == 6080
+    assert summary["shot_count"] == 3
+    assert summary["simulated_shot_count"] == 1
+    assert summary["voice"] == "silent"
+    assert len(summary["chapters"]) == 2
+    assert len(summary["shots"]) == 3
+
+
+@pytest.mark.parametrize("change", [
+    {"shot_count": True}, {"shot_count": 1}, {"simulated_shot_count": 0},
+    {"duration_seconds": float("nan")}, {"duration_seconds": 3},
+])
+def test_inspect_rejects_inconsistent_summary(preview, change):
+    from showcase.agents.preview_review import inspect_preview
+
+    folder, report = preview
+    report["summary"].update(change)
+    save_report(folder, report)
+    with pytest.raises(ValueError, match="summary disagrees"):
+        inspect_preview(folder)
