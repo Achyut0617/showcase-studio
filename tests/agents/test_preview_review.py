@@ -60,3 +60,13 @@ def test_review_shots_does_not_expose_clip_paths(preview):
     _, report = preview
     report["shots"][0]["file"] = "/private/path"
     assert "file" not in review_shots(report)[0]
+
+
+@pytest.mark.parametrize("seconds", [None, True, "2", -1, 0, float("nan"), float("inf"), 0.0001])
+def test_review_shots_rejects_invalid_duration(preview, seconds):
+    from showcase.agents.preview_review import review_shots
+
+    _, report = preview
+    report["shots"][1]["seconds"] = seconds
+    with pytest.raises(ValueError, match="duration at shot 2"):
+        review_shots(report)

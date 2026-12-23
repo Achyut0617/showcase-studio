@@ -1,5 +1,6 @@
 """Review a verified local preview without loading the original job."""
 
+import math
 from pathlib import Path
 
 from showcase.agents.preview_bundle import load_review, verify_inventory
@@ -25,7 +26,11 @@ def review_shots(report: dict) -> list[dict]:
                 or any(type(shot.get(key)) is not bool for key in ("simulated", "missing"))
                 or shot["missing"]):
             raise ValueError(f"Invalid or missing shot metadata at shot {number}")
+        seconds = shot.get("seconds")
+        if (type(seconds) not in (int, float) or not math.isfinite(seconds)
+                or seconds <= 0 or round(seconds * 1000) <= 0):
+            raise ValueError(f"Invalid duration at shot {number}")
         result.append({key: shot[key] for key in (
             "chapter", "kind", "text", "seconds", "simulated",
-        ) if key in shot})
+        )})
     return result
