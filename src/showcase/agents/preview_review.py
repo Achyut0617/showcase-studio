@@ -45,3 +45,19 @@ def timed_shots(shots: list[dict]) -> list[dict]:
         result.append({**shot, "number": number, "start_ms": start, "end_ms": end})
         start = end
     return result
+
+
+def chapters_for(shots: list[dict]) -> list[dict]:
+    """Group consecutive shots by chapter; do not merge non-adjacent titles."""
+    chapters = []
+    for shot in shots:
+        if not chapters or chapters[-1]["title"] != shot["chapter"]:
+            chapters.append({
+                "title": shot["chapter"], "start_ms": shot["start_ms"],
+                "end_ms": shot["end_ms"], "shot_count": 0, "simulated_shot_count": 0,
+            })
+        chapter = chapters[-1]
+        chapter["end_ms"] = shot["end_ms"]
+        chapter["shot_count"] += 1
+        chapter["simulated_shot_count"] += int(shot["simulated"])
+    return chapters

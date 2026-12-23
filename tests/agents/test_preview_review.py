@@ -84,3 +84,16 @@ def test_timestamps_match_subtitle_boundaries(preview):
     subtitle = captions(report["shots"], web=True)
     assert all(f'{stamp(s["start_ms"], ".")} --> {stamp(s["end_ms"], ".")}' in subtitle
                for s in shots)
+
+
+def test_group_chapters_preserves_contiguous_ranges(preview):
+    from showcase.agents.preview_review import chapters_for, review_shots, timed_shots
+
+    _, report = preview
+    shots = review_shots(report)
+    shots.append(shots[0])
+    groups = chapters_for(timed_shots(shots))
+    assert [(c["title"], c["shot_count"], c["start_ms"], c["end_ms"]) for c in groups] == [
+        ("Intro", 1, 0, 2000), ("Run", 2, 2000, 6080), ("Intro", 1, 6080, 8080),
+    ]
+    assert groups[1]["simulated_shot_count"] == 1
