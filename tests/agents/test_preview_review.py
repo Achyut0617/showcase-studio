@@ -39,3 +39,24 @@ def test_read_uses_verified_report(preview):
     (folder / "showcase.srt").write_text("edited")
     with pytest.raises(ValueError, match="showcase.srt"):
         read_preview(folder)
+
+
+@pytest.mark.parametrize("change", [
+    {"text": ""}, {"chapter": None}, {"kind": 1}, {"missing": True},
+    {"simulated": "false"}, {"missing": None},
+])
+def test_review_shots_rejects_incomplete_metadata(preview, change):
+    from showcase.agents.preview_review import review_shots
+
+    _, report = preview
+    report["shots"][1].update(change)
+    with pytest.raises(ValueError, match="shot 2"):
+        review_shots(report)
+
+
+def test_review_shots_does_not_expose_clip_paths(preview):
+    from showcase.agents.preview_review import review_shots
+
+    _, report = preview
+    report["shots"][0]["file"] = "/private/path"
+    assert "file" not in review_shots(report)[0]
