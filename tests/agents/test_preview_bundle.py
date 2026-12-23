@@ -67,3 +67,17 @@ def test_verify_rejects_invalid_artifact_metadata(tmp_path, entry):
     path.write_text(json.dumps(report))
     with pytest.raises(ValueError, match="Invalid artifact metadata for showcase.mp4"):
         verify_preview(tmp_path)
+
+
+def test_verify_refuses_artifact_symlinks(tmp_path):
+    _bundle(tmp_path)
+    other = tmp_path / "other"
+    other.write_bytes(b"original")
+    artifact = tmp_path / "showcase.mp4"
+    artifact.unlink()
+    try:
+        artifact.symlink_to(other)
+    except OSError:
+        pytest.skip("symlinks not supported")
+    with pytest.raises(ValueError, match="Cannot read showcase.mp4"):
+        verify_preview(tmp_path)

@@ -10,6 +10,8 @@ PREVIEW_SCHEMA_VERSION = 1
 
 
 def artifact_details(path: Path) -> dict:
+    if path.is_symlink() or not path.is_file():
+        raise OSError("Expected a regular file, not a symlink or special file")
     with path.open("rb") as handle:
         size = handle.seek(0, 2)
         handle.seek(0)
