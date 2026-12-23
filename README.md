@@ -9,7 +9,13 @@ and code snapshots, subtitles and optional offline English narration.
 ```bash
 showcase run ./my-project --until write_script
 showcase export JOB --silent  # replace JOB with the printed job path
+showcase inspect-preview PREVIEW  # replace PREVIEW with the exported preview directory
+showcase review-preview PREVIEW   # open its private review.html locally
 ```
+
+Inspect verified chapter timestamps and simulated shots before sharing. Generate an
+offline HTML review with a video player and transcript; it does not publish or approve
+the video.
 
 Voice cloning, full-motion editing and automatic publishing remain planned.
 

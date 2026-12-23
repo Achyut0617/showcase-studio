@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Local walkthroughs
+- Inspect verified duration, chapter ranges and simulation counts with
+  `showcase inspect-preview PREVIEW`, optionally as JSON with timed shots.
+- Generate an offline video review and escaped transcript with
+  `showcase review-preview PREVIEW`, without overwriting existing reviews.
+- Reject invalid manifests, non-regular media artifacts and duplicate media streams.
 - Check export requirements without rendering with `showcase export JOB --check`.
 - Record final duration, shot counts and checksums in each preview report.
 - Run `showcase verify-preview` to check the media files in a preview bundle.
