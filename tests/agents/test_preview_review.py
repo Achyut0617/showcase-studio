@@ -124,3 +124,28 @@ def test_inspect_rejects_inconsistent_summary(preview, change):
     save_report(folder, report)
     with pytest.raises(ValueError, match="summary disagrees"):
         inspect_preview(folder)
+
+
+def test_inspect_command_text_and_json(preview, capsys):
+    from showcase.cli import main
+
+    folder, _ = preview
+    assert main(["inspect-preview", str(folder)]) == 0
+    out = capsys.readouterr().out
+    assert "3 shots (1 simulated)" in out
+    assert '00:00:02.000 - 00:00:06.080  "Run"' in out
+    assert main(["inspect-preview", str(folder), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["duration_ms"] == 6080
+    assert data["shots"][1]["simulated"] is True
+
+
+def test_inspect_command_reports_corruption(preview, capsys):
+    from showcase.cli import main
+
+    folder, _ = preview
+    (folder / "showcase.vtt").unlink()
+    assert main(["inspect-preview", str(folder), "--json"]) == 2
+    out = capsys.readouterr()
+    assert not out.out
+    assert "showcase.vtt" in out.err

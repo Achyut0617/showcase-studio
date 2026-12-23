@@ -1,5 +1,5 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| export | verify-preview | voice."""
+| export | verify-preview | inspect-preview | voice."""
 
 from __future__ import annotations
 
@@ -10,11 +10,13 @@ import sys
 from pathlib import Path
 
 from showcase import __version__
+from showcase.agents.captions import stamp
 from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStage
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.export import export_video, preflight_preview
 from showcase.agents.preview_bundle import verify_preview
+from showcase.agents.preview_review import inspect_preview
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.runner.stage import RUN_REPORT
@@ -275,6 +277,9 @@ def _parser() -> argparse.ArgumentParser:
                             metavar="STAGE", help="first stage to re-run")
     verify = sub.add_parser("verify-preview", help="check exported files against review.json")
     verify.add_argument("preview_dir", type=Path)
+    inspect = sub.add_parser("inspect-preview", help="verify and summarize a local preview")
+    inspect.add_argument("preview_dir", type=Path)
+    inspect.add_argument("--json", action="store_true", help="print review metadata as JSON")
     voice.add_parser(sub)
     return p
 
@@ -311,6 +316,20 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "verify-preview":
             details = verify_preview(args.preview_dir)
             print(f"preview verified: {len(details)} files in {args.preview_dir}")
+        elif args.command == "inspect-preview":
+            review = inspect_preview(args.preview_dir)
+            if args.json:
+                print(json.dumps(review, indent=2))
+            else:
+                print(f"preview: {review['shot_count']} shots "
+                      f"({review['simulated_shot_count']} simulated), "
+                      f"{review['duration_ms'] / 1000:.2f}s, voice={review['voice']}")
+                for chapter in review["chapters"]:
+                    start, end = (stamp(chapter[key], ".") for key in ("start_ms", "end_ms"))
+                    title = json.dumps(chapter["title"], ensure_ascii=False)
+                    print(f"  {start} - {end}  {title} "
+                          f"({chapter['shot_count']} shots, "
+                          f"{chapter['simulated_shot_count']} simulated)")
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":
