@@ -35,6 +35,20 @@ def test_silent_export(tmp_path, sample_source, capsys):
     seconds = sum(row["seconds"] for row in report["shots"])
     assert report["summary"]["shot_count"] == estimate["shot_count"] == len(report["shots"])
     assert main(["verify-preview", str(folder)]) == 0
+    capsys.readouterr()
+    assert main(["inspect-preview", str(folder), "--json"]) == 0
+    inspection = json.loads(capsys.readouterr().out)
+    assert inspection["shot_count"] == len(report["shots"])
+    assert inspection["duration_ms"] == round(seconds * 1000)
+    assert inspection["simulated_shot_count"] == report["summary"]["simulated_shot_count"]
+    assert inspection["shots"][-1]["end_ms"] == inspection["duration_ms"]
+    assert main(["review-preview", str(folder)]) == 0
+    page = (folder / "review.html").read_text(encoding="utf-8")
+    assert "Private preview review" in page
+    assert 'src="showcase.mp4"' in page
+    assert 'src="showcase.vtt"' in page
+    assert "Shot transcript" in page
+    assert main(["verify-preview", str(folder)]) == 0
     assert report["summary"]["duration_seconds"] == pytest.approx(seconds)
     streams = inspect_video(folder / "showcase.mp4", seconds)
     assert streams["video"]["width"] == 1280
