@@ -1,5 +1,5 @@
 # Short names for the commands you run most. `make help` lists them.
-.PHONY: help install doctor list stages status demo demo-check record record-check export-check verify-preview test lint fix check e2e docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
+.PHONY: help install doctor list stages status demo demo-check record record-check export-check verify-preview inspect-preview review-preview test lint fix check e2e docker sandbox voice-new voice-check voice-consent voice-clean voice-split voice-status voice-export clean
 
 help:            ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -36,6 +36,12 @@ export-check:    ## check a job before rendering: make export-check JOB=jobs/<jo
 
 verify-preview:  ## verify a rendered bundle: make verify-preview PREVIEW=video/<preview>
 	showcase verify-preview "$(PREVIEW)"
+
+inspect-preview: ## summarize a rendered bundle: make inspect-preview PREVIEW=video/<preview>
+	showcase inspect-preview "$(PREVIEW)"
+
+review-preview:  ## generate local HTML review: make review-preview PREVIEW=video/<preview>
+	showcase review-preview "$(PREVIEW)"
 
 test:            ## run all tests
 	pytest -q
