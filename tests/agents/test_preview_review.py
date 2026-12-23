@@ -70,3 +70,17 @@ def test_review_shots_rejects_invalid_duration(preview, seconds):
     report["shots"][1]["seconds"] = seconds
     with pytest.raises(ValueError, match="duration at shot 2"):
         review_shots(report)
+
+
+def test_timestamps_match_subtitle_boundaries(preview):
+    from showcase.agents.captions import captions, stamp
+    from showcase.agents.preview_review import review_shots, timed_shots
+
+    _, report = preview
+    shots = timed_shots(review_shots(report))
+    assert [(s["start_ms"], s["end_ms"]) for s in shots] == [
+        (0, 2000), (2000, 4040), (4040, 6080),
+    ]
+    subtitle = captions(report["shots"], web=True)
+    assert all(f'{stamp(s["start_ms"], ".")} --> {stamp(s["end_ms"], ".")}' in subtitle
+               for s in shots)

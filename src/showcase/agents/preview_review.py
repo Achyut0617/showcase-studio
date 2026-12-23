@@ -34,3 +34,14 @@ def review_shots(report: dict) -> list[dict]:
             "chapter", "kind", "text", "seconds", "simulated",
         )})
     return result
+
+
+def timed_shots(shots: list[dict]) -> list[dict]:
+    """Share the integer millisecond clock used by exported subtitles."""
+    result = []
+    start = 0
+    for number, shot in enumerate(shots, 1):
+        end = start + round(shot["seconds"] * 1000)
+        result.append({**shot, "number": number, "start_ms": start, "end_ms": end})
+        start = end
+    return result
