@@ -23,6 +23,9 @@ showcase export JOB --silent --check --json
 showcase export JOB
 showcase export JOB --silent
 showcase verify-preview JOB/video/preview-<id>
+showcase inspect-preview JOB/video/preview-<id>
+showcase inspect-preview JOB/video/preview-<id> --json
+showcase review-preview JOB/video/preview-<id>
 ```
 
 Preflight checks the recording, timeline and required tools without writing files.
@@ -59,6 +62,26 @@ To check a stored or copied preview, run `showcase verify-preview` on the folder
 containing `review.json`. It compares three media files with the recorded sizes
 and SHA-256 checksums. It does not authenticate the report or certify the content.
 Older bundles without an inventory need to be exported again before verification.
+
+## Review a preview offline
+
+Use `showcase inspect-preview PREVIEW` to verify the bundle and see chapter
+ranges, duration, narration mode and simulated-shot counts. Use `--json` for
+the same summary plus each shot's text and start/end timestamp in milliseconds.
+This uses the final rendered timeline, rather than preflight estimates.
+
+`showcase review-preview PREVIEW` verifies the media and writes `review.html`
+alongside it. Open that file locally in a browser to play the MP4, find chapter
+timestamps and read the full shot transcript. The page needs no server, network
+or model service. Timestamp links open the video at the indicated point where
+the browser supports media fragments. Some browsers restrict local subtitle
+tracks; use the transcript or the SRT/VTT links in that case.
+
+The page is a snapshot, not a live integrity check. The files must remain together.
+To regenerate, move or remove the existing page first; the command never replaces
+an existing page. On a filesystem without hard-link support, move the preview
+to a local filesystem that supports hard links. Review the transcript and footage
+for sensitive content. A generated page does not change approval or publish state.
 
 ## Optional local model for the analysis brief
 
