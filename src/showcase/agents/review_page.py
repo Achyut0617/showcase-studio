@@ -1,8 +1,11 @@
 """Render a local, dependency-free preview review page."""
 
 from html import escape
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from showcase.agents.captions import stamp
+from showcase.agents.preview_review import inspect_preview
 
 _STYLE = """
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
@@ -82,3 +85,27 @@ If the browser blocks local subtitles, use the transcript below.</p>
 </body>
 </html>
 """
+
+
+
+def write_review_page(folder: Path) -> Path:
+    """Verify media, then create the page without overwriting an existing file."""
+    content = render_review(inspect_preview(folder))
+    path = folder / "review.html"
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=folder, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        # Link only after the whole file is written; never follow or overwrite the destination.
+        path.hardlink_to(temporary)
+    except FileExistsError as exc:
+        raise ValueError(
+            "review.html already exists; move or remove it before regenerating",
+        ) from exc
+    except OSError as exc:
+        raise ValueError(f"Could not create review page: {exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return path

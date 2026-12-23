@@ -149,3 +149,29 @@ def test_inspect_command_reports_corruption(preview, capsys):
     out = capsys.readouterr()
     assert not out.out
     assert "showcase.vtt" in out.err
+
+
+def test_review_command_creates_page_and_never_overwrites(preview, capsys):
+    from showcase.cli import main
+
+    folder, _ = preview
+    original = (folder / "review.json").read_bytes()
+    assert main(["review-preview", str(folder)]) == 0
+    assert "review page:" in capsys.readouterr().out
+    page = folder / "review.html"
+    assert "Run it" in page.read_text()
+    page.write_text("manual review notes")
+    assert main(["review-preview", str(folder)]) == 2
+    assert "already exists" in capsys.readouterr().err
+    assert page.read_text() == "manual review notes"
+    assert (folder / "review.json").read_bytes() == original
+
+
+def test_review_command_does_not_write_when_bundle_invalid(preview, capsys):
+    from showcase.cli import main
+
+    folder, _ = preview
+    (folder / "showcase.mp4").write_bytes(b"changed")
+    assert main(["review-preview", str(folder)]) == 2
+    assert "showcase.mp4" in capsys.readouterr().err
+    assert not (folder / "review.html").exists()

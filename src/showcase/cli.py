@@ -1,5 +1,5 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| export | verify-preview | inspect-preview | voice."""
+| export | verify-preview | inspect-preview | review-preview | voice."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from showcase.agents.preview_bundle import verify_preview
 from showcase.agents.preview_review import inspect_preview
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
+from showcase.agents.review_page import write_review_page
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
 from showcase.core.doctor import report_json as doctor_json
@@ -280,6 +281,8 @@ def _parser() -> argparse.ArgumentParser:
     inspect = sub.add_parser("inspect-preview", help="verify and summarize a local preview")
     inspect.add_argument("preview_dir", type=Path)
     inspect.add_argument("--json", action="store_true", help="print review metadata as JSON")
+    review = sub.add_parser("review-preview", help="create a private offline HTML review page")
+    review.add_argument("preview_dir", type=Path)
     voice.add_parser(sub)
     return p
 
@@ -316,6 +319,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "verify-preview":
             details = verify_preview(args.preview_dir)
             print(f"preview verified: {len(details)} files in {args.preview_dir}")
+        elif args.command == "review-preview":
+            print(f"review page: {write_review_page(args.preview_dir)}")
         elif args.command == "inspect-preview":
             review = inspect_preview(args.preview_dir)
             if args.json:
