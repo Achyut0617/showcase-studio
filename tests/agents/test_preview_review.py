@@ -1,0 +1,41 @@
+import json
+
+import pytest
+
+from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, inventory
+from showcase.agents.preview_review import read_preview
+
+
+@pytest.fixture
+def preview(tmp_path):
+    for name in PREVIEW_ARTIFACTS:
+        (tmp_path / name).write_bytes(b"local artifact")
+    report = {
+        "schema_version": 1,
+        "artifacts": inventory(tmp_path),
+        "voice": "silent",
+        "simulated": True,
+        "summary": {"shot_count": 3, "simulated_shot_count": 1, "duration_seconds": 6.08},
+        "shots": [
+            {"chapter": "Intro", "kind": "title", "text": "Welcome", "seconds": 2.0,
+             "simulated": False, "missing": False},
+            {"chapter": "Run", "kind": "terminal", "text": "Simulated. Run it", "seconds": 2.04,
+             "simulated": True, "missing": False},
+            {"chapter": "Run", "kind": "code", "text": "Read code", "seconds": 2.04,
+             "simulated": False, "missing": False},
+        ],
+    }
+    save_report(tmp_path, report)
+    return tmp_path, report
+
+
+def save_report(folder, report):
+    (folder / "review.json").write_text(json.dumps(report), encoding="utf-8")
+
+
+def test_read_uses_verified_report(preview):
+    folder, report = preview
+    assert read_preview(folder) == report
+    (folder / "showcase.srt").write_text("edited")
+    with pytest.raises(ValueError, match="showcase.srt"):
+        read_preview(folder)

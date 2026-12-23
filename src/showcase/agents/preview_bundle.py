@@ -50,7 +50,11 @@ def load_review(folder: Path) -> dict:
 
 def verify_preview(folder: Path) -> dict:
     """Check files against the export report; this is not a signature check."""
-    report = load_review(folder)
+    return verify_inventory(folder, load_review(folder))
+
+
+def verify_inventory(folder: Path, report: dict) -> dict:
+    """Check the inventory from an already-loaded report."""
     expected = report.get("artifacts")
     if not isinstance(expected, dict) or set(expected) != set(PREVIEW_ARTIFACTS):
         raise ValueError("Preview report is missing its artifact inventory; export again")
