@@ -1,6 +1,7 @@
 """Keep the local preview inventory consistent between export and verification."""
 
 import json
+import re
 from hashlib import file_digest
 from pathlib import Path
 
@@ -33,6 +34,12 @@ def verify_preview(folder: Path) -> dict:
     if not isinstance(expected, dict) or set(expected) != set(PREVIEW_ARTIFACTS):
         raise ValueError("Preview report is missing its artifact inventory; export again")
     for name in PREVIEW_ARTIFACTS:
+        entry = expected[name]
+        if (not isinstance(entry, dict) or set(entry) != {"bytes", "sha256"}
+                or type(entry["bytes"]) is not int or entry["bytes"] < 0
+                or not isinstance(entry["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])):
+            raise ValueError(f"Invalid artifact metadata for {name}")
         try:
             actual = artifact_details(folder / name)
         except OSError as exc:

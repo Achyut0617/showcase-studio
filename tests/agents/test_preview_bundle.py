@@ -52,3 +52,18 @@ def test_verify_command_detects_edited_preview(tmp_path, capsys):
     (tmp_path / "showcase.mp4").write_bytes(b"not the same")
     assert main(["verify-preview", str(tmp_path)]) == 2
     assert "showcase.mp4" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("entry", [
+    None, {"bytes": True, "sha256": "a" * 64},
+    {"bytes": -1, "sha256": "a" * 64},
+    {"bytes": 8, "sha256": "not-a-hash"},
+])
+def test_verify_rejects_invalid_artifact_metadata(tmp_path, entry):
+    _bundle(tmp_path)
+    path = tmp_path / "review.json"
+    report = json.loads(path.read_text())
+    report["artifacts"]["showcase.mp4"] = entry
+    path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="Invalid artifact metadata for showcase.mp4"):
+        verify_preview(tmp_path)
