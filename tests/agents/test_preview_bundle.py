@@ -81,3 +81,19 @@ def test_verify_refuses_artifact_symlinks(tmp_path):
         pytest.skip("symlinks not supported")
     with pytest.raises(ValueError, match="Cannot read showcase.mp4"):
         verify_preview(tmp_path)
+
+
+def test_verify_rejects_duplicate_report_keys(tmp_path):
+    _bundle(tmp_path)
+    path = tmp_path / "review.json"
+    path.write_text('{"schema_version": 1, "schema_version": 1}')
+    with pytest.raises(ValueError, match="Duplicate review key"):
+        verify_preview(tmp_path)
+
+
+def test_verify_rejects_boolean_schema_version(tmp_path):
+    _bundle(tmp_path)
+    path = tmp_path / "review.json"
+    path.write_text('{"schema_version": true}')
+    with pytest.raises(ValueError, match="unsupported"):
+        verify_preview(tmp_path)

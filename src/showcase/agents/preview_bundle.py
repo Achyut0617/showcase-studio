@@ -24,14 +24,33 @@ def inventory(folder: Path) -> dict:
 
 
 
-def verify_preview(folder: Path) -> dict:
-    """Check files against the export report; this is not a signature check."""
+def _unique_keys(pairs: list[tuple]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate review key: {key}")
+        result[key] = value
+    return result
+
+
+def load_review(folder: Path) -> dict:
+    """Read the versioned report without following symlinks."""
+    path = folder / "review.json"
     try:
-        report = json.loads((folder / "review.json").read_text(encoding="utf-8"))
+        if path.is_symlink() or not path.is_file():
+            raise OSError("Expected a regular review.json file")
+        report = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not read preview review.json: {exc}") from exc
-    if not isinstance(report, dict) or report.get("schema_version") != PREVIEW_SCHEMA_VERSION:
+    if (not isinstance(report, dict) or type(report.get("schema_version")) is not int
+            or report["schema_version"] != PREVIEW_SCHEMA_VERSION):
         raise ValueError("Preview format is unsupported; export the job again")
+    return report
+
+
+def verify_preview(folder: Path) -> dict:
+    """Check files against the export report; this is not a signature check."""
+    report = load_review(folder)
     expected = report.get("artifacts")
     if not isinstance(expected, dict) or set(expected) != set(PREVIEW_ARTIFACTS):
         raise ValueError("Preview report is missing its artifact inventory; export again")
