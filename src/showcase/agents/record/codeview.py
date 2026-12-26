@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from showcase.agents.runner.redact import redact
+
 MAX_FILE_BYTES = 1_000_000
 EXCERPT_LINES = 18
 CONTEXT_ABOVE = 2
@@ -28,7 +30,7 @@ class CodeViewError(ValueError):
 def read_repo_file(repo: Path, rel: str) -> str:
     """The text of ``rel`` inside ``repo``, refusing anything that resolves outside it."""
     repo = Path(repo).resolve()
-    if not rel or Path(rel).is_absolute():
+    if not rel or Path(rel).anchor:
         raise CodeViewError(f"{rel!r} must be a path inside the repo")
     path = (repo / rel).resolve()
     if path != repo and repo not in path.parents:
@@ -75,7 +77,7 @@ def code_clip(repo: Path, rel: str, seconds: float):
     from showcase.agents.record.cast import Cast
     from showcase.agents.record.terminal import fit_screen
 
-    first, lines = excerpt(read_repo_file(repo, rel))
+    first, lines = excerpt(redact(read_repo_file(repo, rel)))
     heading = f"\u2500\u2500 {rel} \u2500\u2500"
     width, height, shown = fit_screen([heading, *numbered(first, lines)])
     cast = Cast(width=width, height=height, title=rel)

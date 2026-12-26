@@ -30,10 +30,18 @@ def test_refuses_paths_it_should_not_read(repo, rel, msg):
         read_repo_file(repo, rel)
 
 
-def test_refuses_a_symlink_out_and_binary_files(repo, tmp_path):
-    os.symlink(tmp_path / "secret.txt", repo / "link.txt")
+def test_refuses_a_symlink_out(repo, tmp_path):
+    try:
+        os.symlink(tmp_path / "secret.txt", repo / "link.txt")
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows did not grant symlink creation")
+        raise
     with pytest.raises(CodeViewError, match="outside"):
         read_repo_file(repo, "link.txt")
+
+
+def test_refuses_binary_files(repo):
     (repo / "logo.png").write_bytes(b"\x89PNG\x00\x00")
     with pytest.raises(CodeViewError, match="binary"):
         read_repo_file(repo, "logo.png")
