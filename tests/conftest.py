@@ -7,7 +7,7 @@ _LLM_SETTINGS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "SHOWCASE_LLM_PROVIDER", "S
 @pytest.fixture(autouse=True)
 def _no_real_llm(monkeypatch):
     """Tests never reach a real model: ignore the developer's .env and LLM variables."""
-    for name in _LLM_SETTINGS:
+    for name in (*_LLM_SETTINGS, "SHOWCASE_STYLE_REFERENCE"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("showcase.cli.load_env_file", lambda *a, **k: [])
 
