@@ -80,7 +80,7 @@ def inspect_preview(folder: Path) -> dict:
             or not 0 < duration <= 86400 * len(shots)
             or round(duration * 1000) != duration_ms
             or report.get("simulated") is not bool(simulated)
-            or report.get("voice") not in ("silent", "espeak-ng")):
+            or report.get("voice") not in ("silent", "espeak-ng", "xtts")):
         raise ValueError("Preview report summary disagrees with its shots")
     return {
         "schema_version": report["schema_version"],
