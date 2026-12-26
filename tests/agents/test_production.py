@@ -1,0 +1,200 @@
+"""Exercise the actual pipeline, with media and network adapters isolated where indicated."""
+
+import json
+import shutil
+import subprocess
+import zipfile
+from unittest.mock import Mock
+
+import pytest
+
+from showcase.agents import production, youtube
+from showcase.agents.export import highlight_indices
+from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS
+from showcase.agents.preview_review import inspect_preview
+from showcase.agents.production import checked_review, preview_folder
+from showcase.cli import main
+from showcase.core.job import Job
+from showcase.core.orchestrator import approve, reset, run_job
+from showcase.core.stages import default_stages, read_approval
+
+
+@pytest.fixture
+def job(tmp_path, sample_source):
+    return Job.create(sample_source, tmp_path / "jobs")
+
+
+@pytest.fixture
+def reviewed(job, fake_media):
+    assert run_job(job, default_stages()) == "waiting_approval"
+    return Job.load(job.path)
+
+
+def test_no_early_approval(job):
+    with pytest.raises(ValueError, match="review stage"):
+        approve(job)
+    assert not (job.path / "publish/approval.json").exists()
+
+
+def test_approval_covers_media_and_only_reviewed_files_are_packaged(reviewed):
+    job = reviewed
+    folder = preview_folder(job)
+    (folder / "private.txt").write_text("omit this")
+    approve(job)
+    assert read_approval(job)["review_digest"] == checked_review(job)
+    assert run_job(job, default_stages()) == "done"
+    archive, = job.publish_dir().glob("*.zip")
+    with zipfile.ZipFile(archive) as bundle:
+        assert set(bundle.namelist()) == {*PREVIEW_ARTIFACTS, "review.json", "review.html"}
+        assert bundle.read("showcase.mp4") == (folder / "showcase.mp4").read_bytes()
+
+
+@pytest.mark.parametrize("name", ["review.html", "showcase.mp4", "showcase.vtt", "review.json"])
+def test_modified_edition_never_publishes(reviewed, name):
+    approve(reviewed)
+    (preview_folder(reviewed) / name).write_bytes(b"changed")
+    assert read_approval(reviewed) is None
+    assert run_job(reviewed, default_stages()) == "waiting_approval"
+    assert not list(reviewed.publish_dir().glob("*.zip"))
+    with pytest.raises(ValueError):
+        approve(reviewed)
+
+
+def test_job_metadata_and_replaced_report_invalidate_approval(reviewed):
+    approve(reviewed)
+    reviewed.project_name = "new-name"
+    assert read_approval(reviewed) is None
+    with pytest.raises(ValueError, match="changed"):
+        approve(reviewed)
+
+
+@pytest.mark.parametrize("command", ["demo", "record"])
+def test_regenerating_content_reopens_the_video(reviewed, command):
+    approve(reviewed)
+    path = str(reviewed.path)
+    assert main([command, path, "--check"]) == 0
+    assert read_approval(reviewed)
+    assert main([command, path]) == 0
+    current = Job.load(reviewed.path)
+    assert current.preview is None and current.review_digest is None
+    assert current.status_of("write_script") == "pending"
+    assert read_approval(current) is None
+
+
+def test_voice_selection_survives_resume_and_changes_require_reset(job, fake_media):
+    path = str(job.path)
+    assert main(["resume", path, "--voice", "silent", "--until", "voice"]) == 0
+    assert main(["resume", path, "--voice", "espeak-ng"]) == 2
+    assert main(["resume", path]) == 0
+    job = Job.load(job.path)
+    assert inspect_preview(preview_folder(job))["voice"] == "silent"
+    assert not list((job.path / "narration").glob("*.wav"))
+    reset(job, "voice")
+    assert main(["resume", path, "--voice", "espeak-ng"]) == 0
+    assert (job.path / "narration/1.wav").exists()
+
+
+def test_xtts_needs_explicit_opt_in_at_synthesis(job, fake_media, monkeypatch):
+    path = str(job.path)
+    assert main(["resume", path, "--voice", "xtts", "--until", "write_script"]) == 0
+    original = production.synthesize
+    synthesize = Mock(side_effect=original)
+    monkeypatch.setattr(production, "synthesize", synthesize)
+    assert main(["resume", path]) == 1
+    synthesize.assert_not_called()
+    assert main(["resume", path, "--voice", "xtts"]) == 0
+    synthesize.assert_called_once()
+    folder = preview_folder(Job.load(job.path))
+    assert inspect_preview(folder)["voice"] == "xtts"
+    assert "Personal XTTS" in (folder / "review.html").read_text(encoding="utf-8")
+
+
+def test_audio_edits_after_voice_stage_block_encoding(job, fake_media):
+    assert run_job(job, default_stages(), until="voice") == "stopped"
+    (job.path / "narration/1.wav").write_bytes(b"modified")
+    assert run_job(job, default_stages()) == "failed"
+    assert "changed" in job.stages["edit_video"]["error"]
+    assert not job.preview
+
+
+def test_narration_override_and_local_privacy(job, fake_media):
+    assert run_job(job, default_stages(), until="record") == "stopped"
+    plan = job.path / "demo_script.json"
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    data["chapters"][0]["shots"][0]["narration"] = "Custom introduction."
+    plan.write_text(json.dumps(data), encoding="utf-8")
+    assert run_job(job, default_stages()) == "waiting_approval"
+    script = (job.path / "narration/script.txt").read_text(encoding="utf-8")
+    assert job.source not in script and "Custom introduction." in script
+    assert inspect_preview(preview_folder(job))["shots"][0]["text"] == "Custom introduction."
+
+
+def test_highlight_keeps_complete_shots_in_order():
+    rows = [{"kind": kind, "seconds": n} for kind, n in [
+        ("title", 5), ("code", 23), ("code", 20), ("terminal", 20), ("title", 12),
+    ]]
+    assert highlight_indices(rows) == [1, 2, 4, 5]
+    assert highlight_indices(rows[:2]) == [1, 2]
+
+
+def test_private_upload_checks_approval_and_prevents_duplicates(reviewed, monkeypatch):
+    args = ["upload-youtube", str(reviewed.path), "--token-file", "unused"]
+    upload = Mock(return_value="private-id")
+    monkeypatch.setattr(youtube, "upload_private", upload)
+    assert main(args) == 2
+    approve(reviewed)
+    assert main(args) == 2
+    assert run_job(reviewed, default_stages()) == "done"
+    upload.assert_not_called()
+    assert main(args) == 0
+    assert main(args) == 2
+    upload.assert_called_once()
+    receipt, = reviewed.publish_dir().glob("youtube-*.json")
+    assert json.loads(receipt.read_text())["video_id"] == "private-id"
+
+
+def test_upload_preflight_failure_is_retryable_ambiguous_result_is_not(reviewed, monkeypatch):
+    approve(reviewed)
+    assert run_job(reviewed, default_stages()) == "done"
+    args = ["upload-youtube", str(reviewed.path), "--token-file", "unused"]
+    upload = Mock(side_effect=[ValueError("no token"), youtube.UploadUnconfirmed("timeout")])
+    monkeypatch.setattr(youtube, "upload_private", upload)
+    assert main(args) == 2
+    assert not list(reviewed.publish_dir().glob("youtube-*.json"))
+    assert main(args) == 2
+    assert main(args) == 2
+    assert upload.call_count == 2
+
+
+def test_review_fails_on_inaudible_narration(tmp_path, monkeypatch):
+    result = subprocess.CompletedProcess([], 0, stderr=b"max_volume: -91.0 dB")
+    monkeypatch.setattr(production.subprocess, "run", lambda *a, **kw: result)
+    production._decode(tmp_path / "movie.mp4", silent=True)
+    with pytest.raises(ValueError, match="audible"):
+        production._decode(tmp_path / "movie.mp4", silent=False)
+
+
+@pytest.mark.skipif(not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe", "espeak-ng")),
+                    reason="needs FFmpeg and eSpeak NG")
+def test_real_narrated_walkthrough_and_highlight(job):
+    assert run_job(job, default_stages(), until="record") == "stopped"
+    plan = job.path / "demo_script.json"
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    for chapter in data["chapters"]:
+        if chapter["id"] in ("intro", "outro"):
+            chapter["shots"][0]["seconds"] = 28
+    plan.write_text(json.dumps(data), encoding="utf-8")
+    assert run_job(job, default_stages()) == "waiting_approval", job.stages
+    folder = preview_folder(job)
+    assert inspect_preview(folder)["duration_ms"] > 60000
+    short = folder / "highlight"
+    assert 0 < inspect_preview(short)["duration_ms"] <= 60000
+    assert (short / "review.html").is_file()
+    assert checked_review(job)
+    approve(job)
+    assert run_job(job, default_stages()) == "done"
+    archive, = job.publish_dir().glob("*.zip")
+    with zipfile.ZipFile(archive) as release:
+        assert "highlight/showcase.mp4" in release.namelist()
+    (short / "showcase.srt").write_text("changed")
+    assert read_approval(job) is None
