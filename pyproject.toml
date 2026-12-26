@@ -26,6 +26,7 @@ Issues = "https://github.com/Achyut0617/showcase-studio/issues"
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
 fast = ["numpy>=1.26"]               # faster audio checks; everything works without it
+voice-clone = ["coqui-tts>=0.29,<0.30", "torch>=2.6,<2.9", "torchaudio>=2.6,<2.9"]
 voice-clean = ["deepfilternet>=0.5"] # noise cleaning for voice takes (~1 GB, includes PyTorch)
 
 [project.scripts]
