@@ -55,6 +55,18 @@ def test_prompt_respects_budget_and_says_what_was_cut(tmp_path):
     assert "- app/main.py" in user.content
 
 
+def test_omission_notice_fits_even_when_the_last_module_just_fits(tmp_path):
+    doc = '"""' + "x" * 100 + '"""'
+    ingest, cm = make_repo(tmp_path, {f"pkg/m{i}.py": doc for i in range(15)})
+    _, full = build_brief_prompt(tmp_path, ingest, cm)
+    # Leave one character after the penultimate module, less than the notice needs.
+    budget = len(full.content) - len("- pkg/m9.py — " + "x" * 100)
+    _, limited = build_brief_prompt(tmp_path, ingest, cm, budget_chars=budget)
+    assert len(limited.content) <= budget
+    assert "more modules not shown" in limited.content
+    assert "- app/main.py" in limited.content
+
+
 def test_huge_readme_cannot_crowd_out_modules(tmp_path):
     ingest, cm = make_repo(tmp_path, {"setup.cfg": "y" * 3_000, "Makefile": "z" * 3_000})
     (tmp_path / "README.md").write_text("w" * 50_000)

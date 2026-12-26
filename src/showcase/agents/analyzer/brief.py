@@ -131,8 +131,16 @@ def build_brief_prompt(
             break
         kept.append(line)
         used += len(line) + 1
-    if len(kept) < len(lines):
-        kept.append(f"… {len(lines) - len(kept)} more modules not shown")
+    # The omission notice also counts against the budget. Recalculate the
+    # count after removing a module because it can gain another digit.
+    while len(kept) < len(lines):
+        notice = f"… {len(lines) - len(kept)} more modules not shown"
+        if used + len(notice) <= room:
+            kept.append(notice)
+            break
+        if not kept:
+            break
+        used -= len(kept.pop()) + 1
     files_block = "\n\n# Modules\n" + "\n".join(kept)
     return [Message("system", SYSTEM), Message("user", head + files_block + tail)]
 
