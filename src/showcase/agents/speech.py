@@ -1,10 +1,38 @@
-"""Standard offline English narration. No speaker recordings are read."""
+"""Render offline English speech. Only the explicit XTTS mode reads a recording."""
 
 import os
 import shutil
 import subprocess
 import wave
 from pathlib import Path
+
+
+def validate_voice(voice: str) -> None:
+    """Check the selected tools without loading a model or rendering audio."""
+    if voice == "silent":
+        return
+    if voice == "espeak-ng":
+        if not shutil.which("espeak-ng"):
+            raise ValueError("Missing export tool: espeak-ng")
+    elif voice == "xtts":
+        from showcase.agents.personal_voice import verified_inputs
+
+        verified_inputs()
+    else:
+        raise ValueError(f"Unknown narration voice: {voice}")
+
+
+def synthesize(rows: list[dict], folder: Path, voice: str) -> None:
+    """Write one numbered WAV per shot into a fresh working directory."""
+    if voice == "xtts":
+        from showcase.agents.personal_voice import render_personal
+
+        render_personal(rows, folder)
+        return
+    validate_voice(voice)
+    if voice == "espeak-ng":
+        for index, row in enumerate(rows, 1):
+            speak(row["text"], folder / f"{index}.wav")
 
 
 def speak(text: str, path: Path) -> float:
