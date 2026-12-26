@@ -18,6 +18,9 @@ def _shot_problems(where: str, shot) -> list[str]:
         out.append(f"{where}: kind must be one of {', '.join(SHOT_KINDS)}, got {kind!r}")
     if not isinstance(shot.get("what"), str) or not shot["what"].strip():
         out.append(f"{where}: what must say what is on screen")
+    if "narration" in shot and (not isinstance(shot["narration"], str)
+                                or not shot["narration"].strip()):
+        out.append(f"{where}: narration must be non-empty text")
     if kind == "code" and not isinstance(shot.get("path"), str):
         out.append(f"{where}: a code shot needs the file's path")
     if kind == "terminal" and not isinstance(shot.get("command"), str):

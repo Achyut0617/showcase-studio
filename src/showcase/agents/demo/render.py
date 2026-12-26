@@ -29,6 +29,8 @@ def render_plan(data: dict) -> str:
             if shot["kind"] == "terminal" and shot.get("simulated"):
                 text += " _simulated_"
             lines.append(text)
+            if "narration" in shot:
+                lines.append("  - Narration: " + " ".join(shot["narration"].split()))
     if data.get("dropped"):
         lines += ["", "## Cut to fit", ""]
         lines += [f"- {d['chapter']}: {d['what']} ({d['why']})" for d in data["dropped"]]
