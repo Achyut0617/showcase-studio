@@ -38,6 +38,8 @@ class Job:
     def create(cls, source: str, jobs_root: Path, now: datetime | None = None) -> Job:
         now = now or datetime.now()
         name = project_name_from_source(source)
+        if source.strip() in (".", ".."):
+            source = str(Path(source.strip()).resolve())
         base = f"{name}-{now:%Y%m%d-%H%M%S}"
         jobs_root = Path(jobs_root)
         jobs_root.mkdir(parents=True, exist_ok=True)

@@ -347,3 +347,21 @@ def test_compose_yml_counts_as_a_manifest():
     from showcase.agents.analyzer.ingest import MANIFESTS
 
     assert "compose.yml" in MANIFESTS
+
+
+def test_local_job_inside_source_excludes_outputs_and_voice_recordings(project):
+    job = project / "custom-jobs" / "job1"
+    write(job, "job.json", "{}")
+    write(project, "voice-samples/recording.wav", "private")
+    write(project, "voice-dataset/manifest.csv", "private")
+    dest = job / "input" / "repo"
+    fetch_source(str(project), dest)
+    assert (dest / "app/main.py").is_file()
+    for name in ("custom-jobs", "voice-samples", "voice-dataset"):
+        assert not (dest / name).exists()
+
+
+def test_local_source_cannot_be_its_own_destination(project):
+    with pytest.raises(IngestError, match="inside the job"):
+        fetch_source(str(project), project)
+    assert (project / "app/main.py").is_file()

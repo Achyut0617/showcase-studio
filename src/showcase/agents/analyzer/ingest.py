@@ -274,9 +274,32 @@ def fetch_source(
     src = Path(source).expanduser()
     if not src.is_dir():
         raise IngestError(f"local folder not found: {source}")
+    root = src.resolve()
+    target = dest.resolve()
+    if root.is_relative_to(target):
+        raise IngestError("Local source cannot be inside the job input copy")
+    # A local run may put its job under the project itself. Exclude that output
+    # tree so earlier videos, private takes and the copy in progress stay out.
+    exclude = target
+    if dest.parent.name == "input" and (dest.parent.parent / "job.json").is_file():
+        job = target.parent.parent
+        exclude = job.parent if job.parent != root else job
+    if exclude != root and exclude.is_relative_to(root):
+        ignored_parent, ignored_name = exclude.parent, exclude.name
+    else:
+        ignored_parent, ignored_name = target.parent, target.name
+
+    def ignore(directory, names):
+        skipped = SKIP_DIRS.intersection(names)
+        if Path(directory).resolve() == ignored_parent:
+            skipped = skipped.union({ignored_name})
+        if Path(directory).resolve() == root:
+            skipped = skipped.union({"voice-samples", "voice-dataset"})
+        return skipped
+
     _clear(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dest, symlinks=True, ignore=shutil.ignore_patterns(*SKIP_DIRS))
+    shutil.copytree(src, dest, symlinks=True, ignore=ignore)
     return {"kind": "local"}
 
 
