@@ -33,6 +33,9 @@ class Job:
     source: str
     created_at: str
     stages: dict[str, dict] = field(default_factory=dict)
+    voice: str = "espeak-ng"
+    preview: str | None = None
+    review_digest: str | None = None
 
     @classmethod
     def create(cls, source: str, jobs_root: Path, now: datetime | None = None) -> Job:
@@ -82,6 +85,9 @@ class Job:
                 source=data["source"],
                 created_at=data["created_at"],
                 stages=stages,
+                voice=data.get("voice", "espeak-ng"),
+                preview=data.get("preview"),
+                review_digest=data.get("review_digest"),
             )
         except FileNotFoundError as exc:
             raise JobError(f"no {JOB_FILE} found in {path}") from exc
@@ -126,10 +132,20 @@ class Job:
             raise ValueError(f"unknown stage {name!r}; expected one of {', '.join(order)}")
         later = order[list(order).index(name):]
         cleared = [n for n in later if n in self.stages]
+        if "edit_video" in later:
+            self.preview = None
+        if "review" in later:
+            self.review_digest = None
         for n in cleared:
             del self.stages[n]
         self.save()
         return cleared
+
+    def publish_dir(self) -> Path:
+        path = self.path / "publish"
+        if path.resolve() != self.path.resolve() / "publish":
+            raise ValueError("Publish folder must be inside the job")
+        return path
 
     def total_seconds(self) -> float:
         """Time spent across every stage that recorded a duration."""
