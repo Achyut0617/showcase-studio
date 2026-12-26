@@ -1,5 +1,5 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| export | verify-preview | inspect-preview | review-preview | voice."""
+| export | verify-preview | inspect-preview | review-preview | upload-youtube | voice."""
 
 from __future__ import annotations
 
@@ -17,8 +17,10 @@ from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.export import export_video, preflight_preview
 from showcase.agents.preview_bundle import verify_preview
 from showcase.agents.preview_review import inspect_preview
+from showcase.agents.production import editions
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
+from showcase.agents.release import upload_youtube
 from showcase.agents.review_page import write_review_page
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
@@ -31,6 +33,7 @@ from showcase.core.stages import (
     APPROVAL_FILE,
     STAGE_ORDER,
     PublishStage,
+    Stage,
     StubStage,
     default_stages,
     read_approval,
@@ -49,6 +52,11 @@ def _print_status(job: Job, final: str | None = None) -> None:
     run_line = _run_line(job)
     if run_line:
         print(f"run: {run_line}")
+    if job.preview and job.status_of("review") == "done":
+        for folder in editions(job):
+            print(f"review: {folder / 'review.html'}")
+        if job.status_of("publish") == "done":
+            print(f"local release: {job.path / 'publish' / (job.preview + '.zip')}")
     print(f"approval: {_approval_line(job)}")
     upcoming = job.next_stage(STAGE_ORDER)
     print(f"total: {job.total_seconds():.1f}s  next stage: {upcoming or '(none - all done)'}")
@@ -81,6 +89,8 @@ def _status_json(job: Job) -> str:
             **_progress(job),
             "total_seconds": job.total_seconds(),
             "approval": approval,
+            "voice": job.voice,
+            "preview": job.preview,
             "run": _run_summary(job),
         },
         indent=2,
@@ -186,11 +196,19 @@ def _list_stages(as_json: bool = False) -> None:
         print(f"  {i:>2}. {stage.name:<15} {label}")
 
 
+def _regenerate(job: Job, stage: Stage) -> None:
+    _, withdrawn = reset(job, stage.name)
+    if withdrawn:
+        print("Approval withdrawn. Review the new preview before publishing.")
+    if run_job(job, [stage]) == "failed":
+        raise ValueError(job.stages[stage.name]["error"])
+
+
 def _demo(job: Job, check: bool) -> int:
     """Re-plan the demo, or with ``check`` only report what is wrong with the saved plan."""
     path = job.path / DEMO_SCRIPT
     if not check:
-        PlanDemoStage().run(job)
+        _regenerate(job, PlanDemoStage())
         print((job.path / "logs" / "plan_demo.log").read_text(encoding="utf-8"), end="")
         print(f"plan: {job.path / DEMO_PLAN_PAGE}")
         return 0
@@ -210,7 +228,7 @@ def _demo(job: Job, check: bool) -> int:
 def _record(job: Job, check: bool) -> int:
     """Record the clips again, or with ``check`` only report what is wrong with them."""
     if not check:
-        RecordStage().run(job)
+        _regenerate(job, RecordStage())
         print((job.path / "logs" / "record.log").read_text(encoding="utf-8"), end="")
         print(f"clips: {job.path / CLIPS_MANIFEST}")
         return 0
@@ -233,6 +251,8 @@ def _parser() -> argparse.ArgumentParser:
     jobs_help = "folder holding the jobs (default: $SHOWCASE_JOBS_DIR or ./jobs)"
     run = sub.add_parser("run", help="start a new job for a GitHub URL or local folder")
     run.add_argument("source")
+    voices = ("espeak-ng", "silent", "xtts")
+    run.add_argument("--voice", choices=voices, help="narration mode (default: espeak-ng)")
     run.add_argument("--jobs-dir", default=_default_jobs_dir(), type=Path, help=jobs_help)
     until_help = "stop after this stage is done (e.g. --until write_docs)"
     run.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
@@ -256,6 +276,7 @@ def _parser() -> argparse.ArgumentParser:
         sp = sub.add_parser(name, help=help_text)
         sp.add_argument("job_dir", type=Path)
         if name == "resume":
+            sp.add_argument("--voice", choices=voices, help="select voice before synthesis")
             sp.add_argument("--until", choices=STAGE_ORDER, metavar="STAGE", help=until_help)
         if name == "status":
             sp.add_argument("--json", action="store_true", help="print the status as JSON")
@@ -283,8 +304,24 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("--json", action="store_true", help="print review metadata as JSON")
     review = sub.add_parser("review-preview", help="create a private offline HTML review page")
     review.add_argument("preview_dir", type=Path)
+    upload = sub.add_parser("upload-youtube", help="upload the approved walkthrough privately")
+    upload.add_argument("job_dir", type=Path)
+    upload.add_argument("--token-file", type=Path, required=True)
     voice.add_parser(sub)
     return p
+
+
+def _run(job: Job, args: argparse.Namespace) -> str:
+    if job.status_of("edit_video") == "done" and not job.preview:
+        raise ValueError(f"Legacy job. Run showcase reset {job.path} --from write_script "
+                         "and resume to render the preview")
+    if args.voice and args.voice != job.voice:
+        if job.status_of("voice") == "done":
+            raise ValueError("Reset from voice before changing narration mode")
+        job.voice = args.voice
+        job.save()
+    stages = default_stages(personal=True) if args.voice == "xtts" else default_stages()
+    return run_job(job, stages, until=args.until)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -297,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "run":
             job = Job.create(args.source, args.jobs_dir)
-            final = run_job(job, default_stages(), until=args.until)
+            final = _run(job, args)
             _print_status(job, final)
         elif args.command == "list":
             if args.json:
@@ -338,13 +375,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             job = Job.load(args.job_dir)
             if args.command == "resume":
-                final = run_job(job, default_stages(), until=args.until)
+                final = _run(job, args)
                 _print_status(job, final)
             elif args.command == "status":
                 if args.json:
                     print(_status_json(job))
                 else:
                     _print_status(job)
+            elif args.command == "upload-youtube":
+                print(f"private YouTube video: {upload_youtube(job, args.token_file)}")
             elif args.command == "approve":
                 approve(job, by=args.by)
                 print(f"approved by {args.by}: {job.path}")
@@ -372,10 +411,14 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "docs":
                 WriteDocsStage().run(job)
                 print((job.path / "logs" / "write_docs.log").read_text(encoding="utf-8"), end="")
-    except (JobError, DocsError, ValueError) as exc:
+    except (JobError, DocsError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
+        if args.command == "upload-youtube":
+            print("Upload interrupted. Check YouTube Studio and the pending receipt "
+                  "before retrying.", file=sys.stderr)
+            return 130
         print("interrupted - run `showcase resume <job>` to continue", file=sys.stderr)
         return 130
     return 1 if final == "failed" else 0
