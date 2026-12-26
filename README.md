@@ -1,41 +1,29 @@
 # Project Showcase Studio
 
-Showcase Studio turns a repository into technical documentation, a tutorial and
-a local 720p MP4 walkthrough. The video uses chapter cards, recorded terminal
-and code snapshots, subtitles and optional offline English narration.
+Turn a GitHub repository or local project into four documentation pages and a
+narrated 720p walkthrough. The local pipeline analyzes the code, plans a demo,
+replays terminal and code recordings, and generates a private video review page.
+When Docker cannot run the project, the video labels the simulated commands.
 
-[Build a local preview](docs/local-preview.md) · [Model options](#the-llm)
+[Render a walkthrough](docs/local-preview.md) · [Personal voice](docs/personal-voice.md) ·
+[Style references](docs/style.md) · [Private YouTube upload](docs/youtube.md)
 
 ```bash
-showcase run ./my-project --until write_script
-showcase export JOB --silent  # replace JOB with the printed job path
-showcase inspect-preview PREVIEW  # replace PREVIEW with the exported preview directory
-showcase review-preview PREVIEW   # open its private review.html locally
+python -m pip install -e .
+showcase doctor
+showcase run https://github.com/Achyut0617/showcase-studio
 ```
 
-Inspect verified chapter timestamps and simulated shots before sharing. Generate an
-offline HTML review with a video player and transcript; it does not publish or approve
-the video.
+Open the printed `review.html` to watch the walkthrough and read its transcript.
+Longer walkthroughs also get a highlights video of up to 60 seconds when whole
+shots fit. The pipeline stops before packaging. Approval and resume create a
+local ZIP. Uploading to YouTube requires a separate command.
 
-Voice cloning, full-motion editing and automatic publishing remain planned.
-
-> **Status:** Stage 1 — Understand + Write, in progress; Stage 2 (Run + Record) started.
-> The orchestrator, job folder, resumable pipeline, approval gate and Docker sandbox are in
-> place. The `analyze` stage fetches the project and writes `ingest.json` (file tree,
-> languages, manifests, sensitive files) and `code_map.json` (symbols, dependency graph,
-> Python call graph, entry points, hub modules). With Gemini or local Ollama configured it also
-> writes `brief.json` / `brief.md` (see [The LLM](#the-llm)); without one that step is
-> skipped. The `write_docs` stage turns that analysis into `docs/README.md`, `SETUP.md`,
-> `ARCHITECTURE.md` and `TUTORIAL.md`. Anything only the LLM brief could say is left as a
-> visible `TODO (author)`. The `run` stage tries the install, run and test commands inside
-> the sandbox and writes `run_report.json`; when it cannot run the project it says
-> `simulated: true` and why. The `plan_demo` stage turns all of that into
-> `demo_script.json`, the chapter-by-chapter plan the recorder will film, with a readable
-> copy in `demo_plan.md`. The `record` stage turns the plan's terminal and code shots into
-> asciinema clips in `clips/`, listed in `clips.json`. The `write_script` stage drafts
-> narration and subtitles. Run `showcase export JOB` separately for video. **Voice capture**
-> (`showcase voice`) takes a speaker from a reading script with a consent line to a checked,
-> consented dataset ready for the voice clone.
+Use Python 3.11 or newer, Git, FFmpeg with FFprobe, and eSpeak NG. Choose
+`--voice silent` to omit speech or `--until write_script` to skip media tools.
+Personal narration uses `--voice xtts`, a local model and a confirmed recording.
+The [optional analysis model](#the-llm) can fill in the project brief. Without
+one, the docs mark information that needs an author's input.
 
 ## Folder structure
 
@@ -80,7 +68,7 @@ jobs/<project>-<YYYYMMDD-HHMMSS>/
 
 ## Quick start
 
-With Python 3.11 or newer:
+With Python and the media tools installed:
 
 ```bash
 pip install -e .[dev,fast]        # or: make install
@@ -88,7 +76,7 @@ pip install -e .[dev,fast]        # or: make install
 showcase run https://github.com/Achyut0617/NearbyConnect   # walks all stages, stops before publish
 showcase status jobs/nearbyconnect-<timestamp>
 showcase approve jobs/nearbyconnect-<timestamp>             # --by <name> to record the reviewer
-showcase resume jobs/nearbyconnect-<timestamp>              # finishes publish
+showcase resume jobs/nearbyconnect-<timestamp>              # packages the reviewed files locally
 showcase docs jobs/nearbyconnect-<timestamp>                # re-write the docs pages only
 showcase demo jobs/nearbyconnect-<timestamp>                # re-plan the demo (--check: check a hand edit)
 showcase list                                               # every job, where it stopped, time, approval
@@ -105,7 +93,7 @@ showcase resume jobs/<job> --until record                   # carry on, stop aga
 showcase reset jobs/<job> --from write_docs                 # re-open write_docs and every later stage
 showcase status jobs/<job> --json                           # stages, finished, failed_stages, approval
 showcase list --json                                        # every job as a JSON list
-showcase stages --json                                      # each stage with its kind: agent, stub, gate
+showcase stages --json                                      # each stage with its kind: agent or gate
 showcase doctor --json                                      # checks, missing_required, optional_off
 ```
 
@@ -121,9 +109,10 @@ reviewed and approved again before `publish` will run.
 
 If `showcase status <job>` flags an invalid approval, review the output again and run
 `showcase approve <job> --by "Your Name"`, then `showcase resume <job>`.
-The gate checks for a nonblank reviewer and a timestamp in `publish/approval.json`.
-This local record does not authenticate the reviewer. The current publish stage
-only writes a log entry.
+The local approval record binds the review to the project, preview and verified
+media. It does not authenticate the reviewer. If the media changed, reset from
+`edit_video` and review the new render. For older jobs with placeholder media
+stages, reset from `write_script` and resume.
 
 Jobs go to `./jobs` unless `--jobs-dir` or the `SHOWCASE_JOBS_DIR` environment variable
 says otherwise. `status` prints the job's source, each stage's state, how long each finished stage took,
@@ -226,7 +215,7 @@ chapters, each made of shots (`title`, `diagram`, `code` or `terminal`) with a s
   failed in a real run is marked the same way.
 - Screen time: title cards at reading speed (3 to 8 s), code 10 s, diagrams 8 s, terminal
   clips at the pace the step really ran (4 to 15 s).
-- `SHOWCASE_DEMO_SECONDS` (15 to 600, default 120) is the longest the demo may be. Shots
+- `SHOWCASE_DEMO_SECONDS` (15 to 600, default 120) sets the planned duration limit. Final audio can extend it. Shots
   are cut from the least important chapter first, never the intro's title card, and
   every cut is listed in `dropped` and in `demo_plan.md`.
 
@@ -281,7 +270,7 @@ Jobs land in `./jobs` and voice sessions in `./voice-samples` on your machine.
 
 ## Voice capture
 
-Records the samples the voice clone learns from. It works on a phone in a noisy room:
+Collects your voice recordings. See [local XTTS setup](docs/personal-voice.md). It works on a phone in a noisy room:
 it tells you which takes to keep and which to record again, and builds the dataset.
 
 ```bash

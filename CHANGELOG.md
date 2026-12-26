@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Narration, editing and approval
+- Run all ten production stages with `showcase run` and stop for review.
+  Rendering requires FFmpeg and FFprobe. Use `--until write_script` for text only.
+- Choose generic English speech, silent output or opt-in [personal XTTS](docs/personal-voice.md).
+  Reuse verified WAVs when resuming the editor.
+- Apply [local style references](docs/style.md), replay terminal and code events
+  at 25 fps, and assemble a highlight from complete shots for longer walkthroughs.
+- Verify decoding, duration, audible narration, captions and checksums.
+  Open the generated review page before approving the exact media.
+- Package approved previews locally on resume. Use the separate
+  [private YouTube upload](docs/youtube.md) command to send a walkthrough.
+- Reset older jobs from `write_script` to replace placeholder media stages.
+
 ### Local walkthroughs
 - Inspect verified duration, chapter ranges and simulation counts with
   `showcase inspect-preview PREVIEW`, optionally as JSON with timed shots.
@@ -13,7 +26,7 @@
 - Run `showcase verify-preview` to check the media files in a preview bundle.
 - Add optional Ollama analysis and a Compose overlay for local model weights.
 - Generate a narration timeline, a text script and SRT/WebVTT drafts after recording.
-- Render verified 720p slide previews with `showcase export JOB` or `--silent`.
+- Render verified 720p previews with `showcase export JOB` or `--silent`.
   See the [local preview guide](docs/local-preview.md).
 
 ### Record (S2b)
