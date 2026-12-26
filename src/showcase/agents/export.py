@@ -15,11 +15,11 @@ from showcase.agents.timeline import timeline
 from showcase.core.job import Job
 
 
-def preview_prerequisites(job: Job, *, silent: bool) -> None:
+def preview_prerequisites(job: Job, *, silent: bool, prepared: bool = False) -> None:
     """Check the recorded stage and the tools required for this voice mode."""
     if job.status_of("record") != "done":
         raise ValueError("Complete the record stage before exporting")
-    tools = ["ffmpeg", "ffprobe"] + ([] if silent else ["espeak-ng"])
+    tools = ["ffmpeg", "ffprobe"] + ([] if silent or prepared else ["espeak-ng"])
     missing = [name for name in tools if not shutil.which(name)]
     if missing:
         raise ValueError("Missing export tools: " + ", ".join(missing))
@@ -52,8 +52,46 @@ def preflight_preview(job: Job, *, silent: bool = False) -> dict:
         raise ValueError(f"Preview check failed: {exc}") from exc
 
 
-def export_video(job: Job, *, silent: bool = False) -> Path:
-    preview_prerequisites(job, silent=silent)
+def _bundle(out: Path, movie: Path, rows: list[dict], voice: str) -> None:
+    streams = inspect_video(movie, sum(r["seconds"] for r in rows))
+    out.mkdir()
+    movie.rename(out / "showcase.mp4")
+    (out / "showcase.srt").write_text(captions(rows), encoding="utf-8")
+    (out / "showcase.vtt").write_text(captions(rows, web=True), encoding="utf-8")
+    report = {
+        "schema_version": PREVIEW_SCHEMA_VERSION,
+        "voice": voice,
+        "streams": streams,
+        "shots": rows,
+        "summary": summarize_rows(rows),
+        "artifacts": inventory(out),
+        "simulated": any(r["simulated"] for r in rows),
+    }
+    (out / "review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+def highlight_indices(rows: list[dict]) -> list[int]:
+    """Keep whole shots, prioritizing the opening, closing and first shot of each kind."""
+    first = {}
+    for i, row in enumerate(rows, 1):
+        first.setdefault(row["kind"], i)
+    order = [1, len(rows), *first.values(), *range(1, len(rows) + 1)]
+    remaining = 60000
+    chosen = []
+    for i in dict.fromkeys(order):
+        duration = round(rows[i - 1]["seconds"] * 1000)
+        if duration <= remaining:
+            remaining -= duration
+            chosen.append(i)
+    return sorted(chosen)
+
+
+def export_video(
+    job: Job, *, silent: bool = False, audio_dir: Path | None = None,
+    highlight: bool = False,
+) -> Path:
+    preview_prerequisites(job, silent=silent, prepared=audio_dir is not None)
+    voice = "silent" if silent else ("espeak-ng" if audio_dir is None else job.voice)
     video = job.path / "video"
     video.mkdir(exist_ok=True)
     target = video / f"preview-{uuid4().hex[:12]}"
@@ -61,24 +99,17 @@ def export_video(job: Job, *, silent: bool = False) -> Path:
         rows = preview_rows(job.path)
         with tempfile.TemporaryDirectory(dir=video) as scratch:
             work = Path(scratch)
-            encode(job.path, work, rows, silent)
-            movie = work / "showcase.mp4"
-            streams = inspect_video(movie, sum(r["seconds"] for r in rows))
+            encode(job.path, work, rows, silent, audio_dir=audio_dir)
             out = work / "bundle"
-            out.mkdir()
-            movie.rename(out / movie.name)
-            (out / "showcase.srt").write_text(captions(rows), encoding="utf-8")
-            (out / "showcase.vtt").write_text(captions(rows, web=True), encoding="utf-8")
-            report = {
-                "schema_version": PREVIEW_SCHEMA_VERSION,
-                "voice": "silent" if silent else "espeak-ng",
-                "streams": streams,
-                "shots": rows,
-                "summary": summarize_rows(rows),
-                "artifacts": inventory(out),
-                "simulated": any(r["simulated"] for r in rows),
-            }
-            (out / "review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            _bundle(out, work / "showcase.mp4", rows, voice)
+            if highlight:
+                indices = highlight_indices(rows)
+                if indices and len(indices) < len(rows):
+                    from showcase.agents.encode import join_parts
+
+                    join_parts(work, indices, "short.mp4")
+                    _bundle(out / "highlight", work / "short.mp4",
+                            [rows[i - 1] for i in indices], voice)
             out.rename(target)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or b"").decode(errors="replace")[-400:]
