@@ -170,7 +170,11 @@ def outro_chapter(a: Analysis) -> Chapter:
     brief = a.brief or {}
     steps = _strings(brief.get("how_to_run"))[:3]
     shots = [Shot("title", step) for step in steps]
-    shots.append(Shot("title", f"Source: {a.ingest.get('source', a.name)}"))
+    source = a.ingest.get("source", "")
+    # Keep local usernames, filesystem paths and URL credentials out of the movie.
+    if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/?", source):
+        source = a.name
+    shots.append(Shot("title", f"Source: {source}"))
     return Chapter("outro", "Try it yourself", "leave the viewer with how to run it",
                    2, "brief.json" if steps else "ingest.json", shots)
 
