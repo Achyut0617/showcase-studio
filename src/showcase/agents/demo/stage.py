@@ -16,6 +16,7 @@ from showcase.agents.demo.render import render_plan
 from showcase.agents.demo.timing import DEFAULT_MAX_SECONDS, fit_to_length, time_script
 from showcase.agents.demo.validate import problems
 from showcase.agents.docs.writer import load_analysis
+from showcase.agents.style import apply_style
 from showcase.core.job import Job
 
 DEMO_SCRIPT = "demo_script.json"
@@ -45,6 +46,7 @@ class PlanDemoStage:
     def run(self, job: Job) -> None:
         analysis = load_analysis(job.path)
         script = time_script(plan_demo(analysis), analysis.run_report)
+        apply_style(job.path, script)
         fit_to_length(script, self._max_seconds)
         data = script.to_dict()
         found = problems(data)
