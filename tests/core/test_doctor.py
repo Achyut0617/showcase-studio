@@ -2,8 +2,8 @@ from showcase.agents.runner.availability import Readiness
 from showcase.core.doctor import report, run_checks
 
 
-def checks(tools=("git", "ffmpeg", "deepFilter"), modules=("numpy",), box=True,
-           version=(3, 12), env=None):
+def checks(tools=("git", "ffmpeg", "ffprobe", "espeak-ng", "deepFilter"),
+           modules=("numpy",), box=True, version=(3, 12), env=None):
     return run_checks(
         which=lambda n: f"/bin/{n}" if n in tools else None,
         has_module=lambda m: m in modules,
@@ -24,7 +24,7 @@ def test_missing_optional_tools_still_healthy_and_list_fixes():
     text, healthy = report(checks(tools=("git",), modules=(), box=False, env={}))
     assert healthy
     assert "[optional] sandbox" in text and "fix: install Docker" in text
-    assert "optional features off: sandbox, llm, ffmpeg, numpy, deepfilter" in text
+    assert "sandbox, llm, ffmpeg, ffprobe, espeak-ng, numpy, deepfilter" in text
 
 
 def test_missing_git_is_unhealthy():
@@ -61,6 +61,6 @@ def test_json_report_lists_what_is_missing_by_name():
     data, healthy = report_json(checks(tools=("ffmpeg",), modules=(), env={}))
     assert not healthy
     assert data["missing_required"] == ["git"]
-    assert data["optional_off"] == ["llm", "numpy", "deepfilter"]
+    assert data["optional_off"] == ["llm", "ffprobe", "espeak-ng", "numpy", "deepfilter"]
     full, _ = report_json(checks())
     assert full["missing_required"] == [] and full["optional_off"] == []
