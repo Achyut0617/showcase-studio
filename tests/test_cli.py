@@ -5,6 +5,8 @@ import pytest
 from showcase import __version__
 from showcase.cli import main
 
+pytestmark = pytest.mark.usefixtures("fake_media")
+
 
 def test_run_creates_job_and_waits(tmp_path, capsys, sample_source):
     code = main(["run", sample_source, "--jobs-dir", str(tmp_path / "jobs")])
@@ -243,7 +245,7 @@ def test_stages_command_lists_pipeline_in_order(capsys):
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[1] for line in lines] == list(STAGE_ORDER)
     assert "agent" in lines[0]  # analyze is built
-    assert "stub" in lines[1]  # research_style is not yet
+    assert all("agent" in line for line in lines[:-1])
     assert "agent" in lines[STAGE_ORDER.index("run")]  # the runner is built
     assert "agent" in lines[STAGE_ORDER.index("plan_demo")]  # so is the demo planner
     assert "agent" in lines[STAGE_ORDER.index("record")]  # and the clip recorder
@@ -471,12 +473,13 @@ def test_demo_check_without_a_plan(tmp_path, capsys, sample_source):
 def test_damaged_approval_blocks_publish_until_reapproved(tmp_path, sample_source, capsys, raw):
     from showcase.core.job import Job
     from showcase.core.orchestrator import run_job
-    from showcase.core.stages import PublishStage
+    from showcase.core.stages import PublishStage, default_stages
 
     job = Job.create(sample_source, tmp_path)
     path = str(job.path)
     (job.path / "publish" / "approval.json").write_text(raw, encoding="utf-8")
-    stages = [PublishStage("publish")]
+    assert run_job(job, default_stages(), until="review") == "stopped"
+    stages = [PublishStage()]
     assert run_job(job, stages) == "waiting_approval"
     assert not (job.path / "logs" / "publish.log").exists()
     assert main(["status", path]) == 0

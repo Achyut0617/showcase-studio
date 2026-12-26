@@ -1,4 +1,4 @@
-"""The fixed stage order and the stage contract. Stages are stubs until their task lands."""
+"""The fixed stage order and the stage contract."""
 
 from __future__ import annotations
 
@@ -10,8 +10,11 @@ from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.demo.stage import PlanDemoStage
 from showcase.agents.docs.writer import WriteDocsStage
 from showcase.agents.narration import WriteScriptStage
+from showcase.agents.production import EditVideoStage, ReviewStage, VoiceStage, checked_review
 from showcase.agents.record.stage import RecordStage
+from showcase.agents.release import package
 from showcase.agents.runner.stage import RunStage
+from showcase.agents.style import ResearchStyleStage
 from showcase.core.job import Job
 from showcase.core.settings import llm_from_env
 
@@ -34,8 +37,10 @@ APPROVAL_FILE = "approval.json"
 
 def read_approval(job: Job) -> dict | None:
     """Return a valid local review record. Missing or damaged files grant no approval."""
-    path = job.path / "publish" / APPROVAL_FILE
     try:
+        path = job.publish_dir() / APPROVAL_FILE
+        if path.is_symlink():
+            return None
         record = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(record, dict):
             return None
@@ -46,6 +51,8 @@ def read_approval(job: Job) -> dict | None:
         if not isinstance(stamp, str) or "T" not in stamp:
             return None
         datetime.fromisoformat(stamp)
+        if record.get("review_digest") != checked_review(job):
+            return None
     except (OSError, ValueError):
         return None
     return record
@@ -74,23 +81,30 @@ class StubStage:
         )
 
 
-class PublishStage(StubStage):
+class PublishStage:
     """Refuses to run until publish/approval.json contains a valid review record."""
+
+    name = "publish"
 
     def run(self, job: Job) -> None:
         if read_approval(job) is None:
             raise ApprovalRequired("waiting for approval: run `showcase approve <job>`")
-        super().run(job)
+        archive = package(job)
+        (job.path / "logs/publish.log").write_text(f"Local release: {archive}\n", "utf-8")
 
 
-def default_stages() -> list[Stage]:
+def default_stages(*, personal: bool = False) -> list[Stage]:
     real: dict[str, Stage] = {
         "analyze": AnalyzeStage(llm=llm_from_env()),  # None without GEMINI_API_KEY
+        "research_style": ResearchStyleStage(),
         "write_docs": WriteDocsStage(),
         "run": RunStage(),
         "plan_demo": PlanDemoStage(),
         "record": RecordStage(),
         "write_script": WriteScriptStage(),
-        "publish": PublishStage("publish"),
+        "voice": VoiceStage(personal=personal),
+        "edit_video": EditVideoStage(),
+        "review": ReviewStage(),
+        "publish": PublishStage(),
     }
-    return [real.get(n) or StubStage(n) for n in STAGE_ORDER]
+    return [real[n] for n in STAGE_ORDER]

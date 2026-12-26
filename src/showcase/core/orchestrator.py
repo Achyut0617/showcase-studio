@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import time
 from datetime import datetime
+from pathlib import Path
 
+from showcase.agents.production import checked_review
 from showcase.core.job import Job
 from showcase.core.stages import APPROVAL_FILE, STAGE_ORDER, ApprovalRequired, Stage
 
@@ -52,10 +55,16 @@ def approve(job: Job, by: str = "achyut") -> None:
     by = by.strip()
     if not by:
         raise ValueError("approve needs a reviewer name (--by)")
-    record = {"approved_by": by, "approved_at": datetime.now().isoformat(timespec="seconds")}
-    approval = job.path / "publish" / APPROVAL_FILE
+    record = {
+        "approved_by": by, "approved_at": datetime.now().isoformat(timespec="seconds"),
+        "review_digest": checked_review(job),
+    }
+    approval = job.publish_dir() / APPROVAL_FILE
     approval.parent.mkdir(exist_ok=True)  # an old or hand-made job may lack publish/
-    approval.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=approval.parent) as tmp:
+        candidate = Path(tmp) / APPROVAL_FILE
+        candidate.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        candidate.replace(approval)
 
 
 def reset(job: Job, from_stage: str) -> tuple[list[str], bool]:
@@ -66,7 +75,7 @@ def reset(job: Job, from_stage: str) -> tuple[list[str], bool]:
     Returns the stages that were reset and whether an approval was removed.
     """
     cleared = job.reset_from(from_stage, STAGE_ORDER)
-    approval = job.path / "publish" / APPROVAL_FILE
+    approval = job.publish_dir() / APPROVAL_FILE
     withdrawn = approval.is_file()
     approval.unlink(missing_ok=True)
     return cleared, withdrawn

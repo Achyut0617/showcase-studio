@@ -7,6 +7,8 @@ from showcase.core.job import Job
 from showcase.core.orchestrator import approve, reset, run_job
 from showcase.core.stages import STAGE_ORDER, StubStage, default_stages
 
+pytestmark = pytest.mark.usefixtures("fake_media")
+
 
 @pytest.fixture
 def make_job(sample_source):
@@ -113,6 +115,7 @@ def test_approve_rejects_a_blank_reviewer(tmp_path, make_job):
 
 def test_approve_recreates_a_missing_publish_folder(tmp_path, make_job):
     job = make_job(tmp_path)
+    assert run_job(job, default_stages(), until="review") == "stopped"
     (job.path / "publish").rmdir()
     approve(job, by="achyut")
     record = json.loads((job.path / "publish" / "approval.json").read_text())
