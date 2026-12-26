@@ -1,62 +1,93 @@
 # From repository to local video
 
-## Run without a model
+## Make a walkthrough
 
-Use Python 3.11 or newer. From the Showcase Studio checkout, install the CLI and
-point it at a local Git repository or a GitHub URL. For the simplest demo, use a
-small project with a README and an entry point.
+Install Python 3.11 or newer, Git, FFmpeg with FFprobe and eSpeak NG.
+Use an FFmpeg build with the `drawtext` and `ass` filters, libx264 and AAC.
+On Debian or Ubuntu, install `ffmpeg espeak-ng fonts-dejavu-core`. On Windows,
+put FFmpeg and eSpeak NG on PATH and keep `espeak-ng-data` beside
+`espeak-ng.exe` for a portable installation. The Studio Docker image includes
+the media tools.
 
 ```bash
 python -m pip install -e .
-showcase run https://github.com/Achyut0617/Smartscholar --until write_script
+showcase doctor
+showcase run https://github.com/Achyut0617/showcase-studio
 ```
 
-Use the job path printed by the command in place of JOB below. On Debian or
-Ubuntu the media packages are `ffmpeg espeak-ng fonts-dejavu-core`. The Studio
-Docker image already includes them. FFmpeg needs drawtext, libx264 and AAC.
+For a local repository, use `showcase run ./my-project`. Use `--voice silent`
+to skip spoken audio, or follow [personal narration](personal-voice.md) for
+XTTS. A [style profile](style.md) guides the shot order and pacing. The default
+voice runs locally with eSpeak NG. No analysis model is required.
+
+Use the job path from the command in place of JOB. The last line before
+approval points to the next command. `showcase status JOB` prints the review
+paths again. Open each `review.html` locally, check the video, transcript
+and simulation labels, and review the source excerpts for sensitive details.
+
+| Stage | What to check |
+| --- | --- |
+| `write_script` | Draft script and timeline in `narration/`. |
+| `voice` | Numbered WAV files and `audio.json` with the selected voice and checksums. Silent mode needs no WAV files. |
+| `edit_video` | `video/preview-*/showcase.mp4` plus SRT and WebVTT. The editor extends shots for speech and uses the final timings for subtitles. |
+| `review` | The video and audio decode, expected duration and codecs match, narration has an audible signal, subtitles match the reviewed shots, and file checksums agree. |
+| `publish` | After approval, the ZIP in `publish/` contains only the reviewed media, subtitles, reports and review pages. |
+
+For walkthroughs over one minute, `highlight/` contains a separate preview
+made from whole shots that fit within 60 seconds. It preserves the original
+shot numbers on screen. A short walkthrough already fits, and a plan made
+entirely of shots over 60 seconds has no eligible highlight.
 
 ```bash
-showcase demo JOB --check
+showcase approve JOB --by "Your Name"
+showcase resume JOB
+```
+
+Approval binds the project and preview to both reports, pages and their media
+checksums. It is a local record and does not verify reviewer identity. Changes
+to reviewed media block packaging and upload. The [optional private YouTube
+command](youtube.md) requires an approved, packaged job and a channel token.
+Approval and resume alone keep everything local.
+
+## Change the script or resume a job
+
+Use `showcase run ./my-project --until write_script` to read the draft before
+synthesis. To customize a line, add a `"narration"` string to the relevant
+shot in `demo_script.json`. Simulation labels are always added by the pipeline.
+Run `showcase demo JOB --check`, then `showcase reset JOB --from write_script`
+and `showcase resume JOB`. To change shot paths, commands, timings or ordering,
+reset from `record` instead. Editing `script.txt` alone has no effect.
+
+To change an already rendered voice, run `showcase reset JOB --from voice`
+and `showcase resume JOB --voice silent` or choose another voice. Re-planning
+with `showcase demo JOB` and recording with `showcase record JOB` also reopen
+later stages. These actions withdraw prior approval. Existing previews and
+past local releases stay on disk. For jobs from versions with placeholder
+media stages, reset from `write_script` and resume.
+
+## Standalone export
+
+To create an independent comparison without changing the pipeline preview or
+approval, stop a job after `record` and use these commands. Replace PREVIEW
+with the directory printed by export.
+
+```bash
 showcase record JOB --check
 showcase export JOB --check
 showcase export JOB --silent --check --json
 showcase export JOB
 showcase export JOB --silent
-showcase verify-preview JOB/video/preview-<id>
-showcase inspect-preview JOB/video/preview-<id>
-showcase inspect-preview JOB/video/preview-<id> --json
-showcase review-preview JOB/video/preview-<id>
+showcase verify-preview PREVIEW
+showcase inspect-preview PREVIEW --json
+showcase review-preview PREVIEW
 ```
 
-Preflight checks the recording, timeline and required tools without writing files.
-Its duration is an estimate: render timing can grow to fit the voice track and
-video frames. JSON preflight prints a summary on success and exits nonzero on
-failure. Copy the actual preview folder printed by export to the verify command.
-
-The first render uses a generic English eSpeak NG voice. The silent render includes a
-silent audio track. Neither reads voice samples. Both are private previews.
-Review the recorded output for sensitive information before sharing anything.
-
-## What gets rendered
-
-1. The script stage pairs the plan with clips by chapter ID and shot number.
-   Read `narration/script.txt` alongside `narration/timeline.json`. The drafts
-   use shot descriptions and estimated reading time. Editing the drafts alone
-   does not affect the export.
-2. Export rebuilds the timeline from the plan and recorded clips. It uses a
-   still snapshot of up to 12 lines from each cast. Title and diagram shots
-   use text cards. Simulated terminal shots carry a visible label.
-3. Speech can lengthen a shot. Final subtitles follow the adjusted durations.
-   FFprobe checks the H.264 video and AAC audio against the timeline.
-4. Each successful run prints a new `video/preview-*` folder with
-   `showcase.mp4`, `showcase.srt`, `showcase.vtt` and `review.json`.
-   Long text may be shortened on cards. Use the sidecar captions for full text.
-
-Export requires a completed record stage. For missing clips, inspect
-`clips.json` and correct the plan or source. After editing the plan, run
-`showcase reset JOB --from record` and `showcase resume JOB --until write_script`.
-This withdraws approval and regenerates the clips and drafts. Old previews remain
-on disk. Export does not approve, publish or upload files.
+Preflight checks the recording, timeline and required tools without writing
+files. Its duration is an estimate. Standalone export rebuilds the timeline
+from the plan, code map and recordings. It uses the generic English voice
+or silence and never reads personal samples. Terminal and code shots replay
+timed cast events at 25 fps. Diagrams display imports from the code map.
+Long lines may be shortened on screen. Use the transcript for full narration.
 
 To check a stored or copied preview, run `showcase verify-preview` on the folder
 containing `review.json`. It compares three media files with the recorded sizes
