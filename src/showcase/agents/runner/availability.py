@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 DEFAULT_IMAGE = "showcase-sandbox:base"
+_CHECK_TIMEOUT = 20
 
 
 @dataclass(frozen=True)
@@ -47,9 +48,15 @@ def sandbox_ready(image: str = DEFAULT_IMAGE,
     )
     for args, reason, fix in checks:
         try:
-            done = runner(args, capture_output=True, text=True, timeout=20)
-        except (OSError, subprocess.TimeoutExpired):
-            return Readiness(False, reason, fix)
+            done = runner(args, capture_output=True, text=True, errors="replace",
+                          timeout=_CHECK_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            probe = "docker info" if args[1] == "info" else "docker image inspect"
+            return Readiness(False, f"{probe} timed out after {_CHECK_TIMEOUT}s",
+                             "wait for Docker to respond to docker info and try again")
+        except OSError:
+            return Readiness(False, "could not start the Docker CLI",
+                             "check that docker --version runs from this account")
         if done.returncode != 0:
             return _access_issue(done.stderr or "") or Readiness(False, reason, fix)
     return Readiness(True, "ready")

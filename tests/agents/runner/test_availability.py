@@ -8,7 +8,7 @@ def runner_failing_on(word=None, raises=None, stderr=""):
 
     def run(args, **kw):
         seen.append(args)
-        if raises:
+        if raises and (not word or word in args):
             raise raises
         code = 1 if word and word in args else 0
         return subprocess.CompletedProcess(args, code, "", stderr)
@@ -60,7 +60,23 @@ def test_image_not_built_points_at_make_sandbox():
 
 def test_docker_hanging_is_not_ready():
     hung = runner_failing_on(raises=subprocess.TimeoutExpired(["docker"], 20))
-    assert not sandbox_ready(which=has_docker, runner=hung).ok
+    result = sandbox_ready(which=has_docker, runner=hung)
+    assert not result.ok and "docker info timed out" in result.reason
+    assert len(hung.seen) == 1
+
+
+def test_image_timeout_is_not_a_missing_image():
+    hung = runner_failing_on("inspect", raises=subprocess.TimeoutExpired(["docker"], 20))
+    result = sandbox_ready(which=has_docker, runner=hung)
+    assert not result.ok and "image inspect timed out" in result.reason
+    assert "docker info" in result.fix and "make sandbox" not in result.fix
+
+
+def test_docker_launch_failure_hides_the_executable_path():
+    run = runner_failing_on(raises=PermissionError("cannot execute /private/docker"))
+    result = sandbox_ready(which=has_docker, runner=run)
+    assert not result.ok and "CLI" in result.reason and "docker --version" in result.fix
+    assert "private" not in str(result)
 
 
 def test_ready():
