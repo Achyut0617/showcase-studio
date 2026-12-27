@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Short walkthroughs
+- Try the [Caption Clock pilot](docs/caption-clock.md) with known output and five checks.
+- Use structured Ollama briefs and retry malformed workflow explanations.
+- Keep the start command in short plans when it fits alongside the title and lead.
+  Simulated commands retain their labels.
+- Distinguish Docker permission failures and timeouts from a missing sandbox image.
+
 ### Narration, editing and approval
 - Run all ten production stages with `showcase run` and stop for review.
   Rendering requires FFmpeg and FFprobe. Use `--until write_script` for text only.
