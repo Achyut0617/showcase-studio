@@ -123,3 +123,23 @@ def test_a_real_install_does_not_mask_a_simulated_start():
     fit_to_length(s, 15)
     start, = s.chapters[1].shots
     assert start.step_kind == "run" and start.status == "failed" and start.simulated
+
+
+def test_simulated_start_keeps_a_documented_example_before_extra_code():
+    s = _terminal_script(
+        Shot("terminal", "start", command="npm start", step_kind="run", simulated=True, seconds=12),
+    )
+    s.chapters.insert(1, Chapter("architecture", "Code", "g", 2, "brief.json", [
+        Shot("diagram", "imports", seconds=8),
+        Shot("code", "helper", path="clock.js", seconds=10),
+    ]))
+    example = "Run `npm start` to convert 62500 milliseconds to 00:01:02,500."
+    s.chapters.append(Chapter("outro", "Try it", "g", 3, "brief.json", [
+        Shot("title", "`npm start`", seconds=3),
+        Shot("title", example, seconds=6),
+    ]))
+    fit_to_length(s, 31)
+    assert [shot.what for ch in s.chapters for shot in ch.shots] == [
+        "X", "imports", "start", example,
+    ]
+    assert s.chapters[2].shots[0].simulated

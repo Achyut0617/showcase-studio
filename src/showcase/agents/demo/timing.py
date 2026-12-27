@@ -67,6 +67,7 @@ def _shot_order(shots: list[Shot]) -> list[int]:
 def _keep_order(script: DemoScript) -> list[tuple[int, int]]:
     """Reserve the title, style lead and one run before supporting details."""
     first, rest = [], []
+    simulated_command = None
     # On tied priorities the earlier chapter is cut first.
     chapters = sorted(reversed(range(len(script.chapters))),
                       key=lambda ci: script.chapters[ci].priority)
@@ -86,7 +87,21 @@ def _keep_order(script: DemoScript) -> list[tuple[int, int]]:
             if (start := next(runs, None)) is not None:
                 first.append((ci, start))
                 indices.remove(start)
+                if chapter.shots[start].simulated:
+                    simulated_command = chapter.shots[start].command
         rest.extend((ci, si) for si in indices)
+    if simulated_command:
+        # With no captured output, a documented example can explain the command.
+        # Keep the introduction ahead of it and leave bare commands at normal priority.
+        for ci, si in rest:
+            chapter = script.chapters[ci]
+            text = chapter.shots[si].what
+            if (chapter.id == "outro" and f"`{simulated_command}`" in text
+                    and text.strip("` ") != simulated_command):
+                rest.remove((ci, si))
+                at = sum(script.chapters[i].id == "intro" for i, _ in rest)
+                rest.insert(at, (ci, si))
+                break
     return first + rest
 
 
