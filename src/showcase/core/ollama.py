@@ -31,15 +31,17 @@ def _token_count(data: dict, key: str) -> int:
 class OllamaClient:
     price = Price(0, 0)
 
-    def __init__(self, model: str = DEFAULT_LOCAL_MODEL, host: str = "127.0.0.1"):
+    def __init__(self, model: str = DEFAULT_LOCAL_MODEL, host: str = "127.0.0.1",
+                 *, response_schema: dict | None = None):
         if host not in {"127.0.0.1", "localhost", "ollama"}:
             raise ValueError("SHOWCASE_OLLAMA_HOST must be 127.0.0.1, localhost or ollama")
+        self.response_schema = response_schema
         self.host = host
         self.model = model
 
     def complete(self, messages: list[Message], *, max_tokens: int = 2048) -> LLMResult:
         payload = {
-            "model": self.model, "stream": False, "format": "json",
+            "model": self.model, "stream": False, "format": self.response_schema or "json",
             "messages": [asdict(m) for m in messages],
             "options": {"temperature": 0, "num_predict": max_tokens},
         }

@@ -22,6 +22,7 @@ def test_local_provider():
         assert result.usage == Usage(4, 3)
         assert result.text == "{}"
         payload = json.loads(conn.request.call_args.args[2])
+        assert payload["format"] == "json"
         assert payload["model"] == "tiny"
         assert payload["options"]["num_predict"] == 32
         assert payload["stream"] is False
@@ -83,3 +84,18 @@ def test_rejects_invalid_response_body(body):
         response.read.return_value = body
         with pytest.raises(ValueError, match="Ollama chat response"):
             OllamaClient().complete([])
+
+
+def test_optional_schema_constrains_generation_without_changing_the_prompt():
+    schema = {"type": "object", "properties": {"name": {"type": "string"}}}
+    with patch("showcase.core.ollama.HTTPConnection") as factory:
+        conn = factory.return_value
+        response = conn.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps({"message": {"content": '{"name":"tiny"}'}})
+        client = OllamaClient(response_schema=schema)
+        result = client.complete([Message("user", "Describe this project")])
+        payload = json.loads(conn.request.call_args.args[2])
+        assert payload["format"] == schema
+        assert payload["messages"] == [{"role": "user", "content": "Describe this project"}]
+        assert result.usage == Usage(0, 0)
