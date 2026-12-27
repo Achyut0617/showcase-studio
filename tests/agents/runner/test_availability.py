@@ -54,8 +54,16 @@ def test_warning_alone_does_not_block_a_successful_check():
 
 
 def test_image_not_built_points_at_make_sandbox():
-    r = sandbox_ready("my-img", which=has_docker, runner=runner_failing_on("inspect"))
-    assert not r.ok and "my-img" in r.reason and r.fix == "make sandbox"
+    run = runner_failing_on("inspect", stderr="Error response from daemon: No such image: my-img")
+    result = sandbox_ready("my-img", which=has_docker, runner=run)
+    assert not result.ok and "my-img" in result.reason and result.fix == "make sandbox"
+
+
+def test_failed_inspection_does_not_imply_missing_image():
+    for error in ("", "Cannot connect to the Docker daemon at /private/docker.sock"):
+        result = sandbox_ready(which=has_docker, runner=runner_failing_on("inspect", stderr=error))
+        assert not result.ok and "inspect" in result.reason
+        assert "docker info" in result.fix and "private" not in str(result)
 
 
 def test_docker_hanging_is_not_ready():

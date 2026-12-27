@@ -18,9 +18,12 @@ class Readiness:
     fix: str = ""  # one command or step that would make it ready
 
 
-def _access_issue(stderr: str) -> Readiness | None:
+def _failed_probe(probe: str, stderr: str, image: str) -> Readiness:
     """Keep local paths and endpoints out of run reports and video captions."""
-    for line in stderr.lower().splitlines():
+    error = stderr.lower()
+    if probe == "docker image inspect" and ("no such image" in error or "no such object" in error):
+        return Readiness(False, f"the sandbox image {image} is not built", "make sandbox")
+    for line in error.splitlines():
         if "permission denied" not in line and "access is denied" not in line:
             continue
         if "config.json" in line or "loading config file" in line:
@@ -28,7 +31,11 @@ def _access_issue(stderr: str) -> Readiness | None:
                              "check access to Docker's config.json and retry docker info")
         return Readiness(False, "access to Docker was denied",
                          "check Docker permissions for this account and retry docker info")
-    return None
+    if probe == "docker image inspect":
+        return Readiness(False, "Docker could not inspect the sandbox image",
+                         "check docker info and run docker image inspect for the configured image")
+    return Readiness(False, "cannot reach the Docker daemon",
+                     "check the Docker context and start Docker Desktop or the Docker service")
 
 
 def sandbox_ready(image: str = DEFAULT_IMAGE,
@@ -40,23 +47,19 @@ def sandbox_ready(image: str = DEFAULT_IMAGE,
         return Readiness(False, "docker is not installed",
                          "install Docker Desktop (Windows/macOS) or docker.io (Linux)")
     checks = (
-        (["docker", "info", "--format", "{{.ServerVersion}}"],
-         "the Docker daemon is not running",
-         "start Docker Desktop, or: sudo systemctl start docker"),
-        (["docker", "image", "inspect", image],
-         f"the sandbox image {image} is not built", "make sandbox"),
+        ("docker info", ["docker", "info", "--format", "{{.ServerVersion}}"]),
+        ("docker image inspect", ["docker", "image", "inspect", image]),
     )
-    for args, reason, fix in checks:
+    for probe, args in checks:
         try:
             done = runner(args, capture_output=True, text=True, errors="replace",
                           timeout=_CHECK_TIMEOUT)
         except subprocess.TimeoutExpired:
-            probe = "docker info" if args[1] == "info" else "docker image inspect"
             return Readiness(False, f"{probe} timed out after {_CHECK_TIMEOUT}s",
                              "wait for Docker to respond to docker info and try again")
         except OSError:
             return Readiness(False, "could not start the Docker CLI",
                              "check that docker --version runs from this account")
         if done.returncode != 0:
-            return _access_issue(done.stderr or "") or Readiness(False, reason, fix)
+            return _failed_probe(probe, done.stderr or "", image)
     return Readiness(True, "ready")
