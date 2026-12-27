@@ -110,6 +110,34 @@ def test_parse_drops_made_up_paths():
     assert brief["unverified_paths"] == ["app/ghost.py", "server.py"]
 
 
+@pytest.mark.parametrize("item,field", [
+    ({"files": "app/db.py"}, "files"),
+    ({"files": None}, "files"),
+    ({"files": ["app/db.py", {"path": "app/main.py"}]}, "files"),
+    ({"component": ["Storage"]}, "component"),
+    ({"role": 1}, "role"),
+])
+def test_invalid_architecture_identifies_the_nested_field(item, field):
+    reply = good_reply(architecture=[{"files": []}, item])
+    with pytest.raises(BriefError) as err:
+        parse_brief_reply(json.dumps(reply), KNOWN)
+    assert f"architecture[1].{field}" in str(err.value)
+
+
+@pytest.mark.parametrize("entry", [{"path": "  "}, {"path": "app/main.py", "what": []}])
+def test_invalid_entry_point_fields_trigger_a_retry(entry):
+    with pytest.raises(BriefError, match="entry_points"):
+        parse_brief_reply(json.dumps(good_reply(entry_points=[entry])), KNOWN)
+
+
+def test_optional_details_can_be_omitted_when_unknown():
+    reply = good_reply(architecture=[{"component": "Storage"}],
+                       entry_points=[{"path": "app/main.py"}])
+    parsed = parse_brief_reply(json.dumps(reply), KNOWN)
+    assert parsed["architecture"][0]["files"] == []
+    assert parsed["entry_points"] == reply["entry_points"]
+
+
 def test_parse_accepts_prose_around_json():
     brief = parse_brief_reply("Here you go:\n" + json.dumps(good_reply()) + "\nThanks", KNOWN)
     assert brief["name"] == "Chatty"

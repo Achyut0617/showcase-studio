@@ -208,16 +208,22 @@ def parse_brief_reply(text: str, known: set[str]) -> dict:
             )
 
     unverified: set[str] = set()
-    for comp in data["architecture"]:
+    for i, comp in enumerate(data["architecture"]):
         if not isinstance(comp, dict):
-            raise BriefError("`architecture` items must be objects")
-        files = [f for f in comp.get("files", []) if isinstance(f, str)]
+            raise BriefError(f"`architecture[{i}]` must be an object")
+        for key in ("component", "role"):
+            if key in comp and not isinstance(comp[key], str):
+                raise BriefError(f"`architecture[{i}].{key}` must be a string")
+        files = comp.get("files", [])
+        _check_text_list(files, f"architecture[{i}].files")
         unverified.update(f for f in files if f not in known)
         comp["files"] = [f for f in files if f in known]
     entries = []
-    for e in data["entry_points"]:
-        if not isinstance(e, dict) or not isinstance(e.get("path"), str):
-            raise BriefError("`entry_points` items need a `path`")
+    for i, e in enumerate(data["entry_points"]):
+        if not isinstance(e, dict) or not isinstance(e.get("path"), str) or not e["path"].strip():
+            raise BriefError(f"`entry_points` items need a `path` string (see item {i})")
+        if "what" in e and not isinstance(e["what"], str):
+            raise BriefError(f"`entry_points[{i}].what` must be a string")
         if e["path"] in known:
             entries.append(e)
         else:
