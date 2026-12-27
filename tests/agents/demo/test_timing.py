@@ -71,3 +71,33 @@ def test_cuts_start_with_the_least_important_chapter():
 def test_the_intro_title_is_never_cut():
     s = fit_to_length(_script(), max_seconds=1)
     assert [(c.id, [x.what for x in c.shots]) for c in s.chapters] == [("intro", ["intro0"])]
+
+
+def _terminal_script(*shots):
+    return DemoScript("X", False, None, [
+        Chapter("intro", "Intro", "g", 1, "brief.json", [Shot("title", "X", seconds=3)]),
+        Chapter("run", "Run", "g", 2, "run_report.json", list(shots)),
+    ])
+
+
+def test_fit_keeps_start_and_test_in_order_before_install():
+    s = _terminal_script(
+        Shot("terminal", "setup", command="npm install", step_kind="install", seconds=5),
+        Shot("terminal", "start", command="npm start", step_kind="run", seconds=12),
+        Shot("terminal", "check", command="npm test", step_kind="test", seconds=8),
+    )
+    fit_to_length(s, 23)
+    assert [x.command for x in s.chapters[1].shots] == ["npm start", "npm test"]
+    fit_to_length(s, 15)
+    assert [x.command for x in s.chapters[1].shots] == ["npm start"]
+    assert [d["what"] for d in s.dropped] == ["setup", "check"]
+
+
+def test_fit_prefers_real_output_and_keeps_the_first_of_equal_runs():
+    s = _terminal_script(
+        Shot("terminal", "failed", step_kind="run", seconds=5, simulated=True),
+        Shot("terminal", "started", step_kind="run", seconds=5),
+        Shot("terminal", "also started", step_kind="run", seconds=5),
+    )
+    fit_to_length(s, 8)
+    assert [(x.what, x.simulated) for x in s.chapters[1].shots] == [("started", False)]

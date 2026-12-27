@@ -54,8 +54,21 @@ def time_script(script: DemoScript, run_report: dict | None = None) -> DemoScrip
 DEFAULT_MAX_SECONDS = 120
 
 
+def _cut_index(shots: list[Shot]) -> int:
+    """Keep real commands first, then prefer showing the project over setup.
+
+    Break ties by trimming from the end, leaving playback order untouched.
+    """
+    def cost(i: int) -> tuple[bool, int, int]:
+        shot = shots[i]
+        role = {"run": 0, "test": 1, "install": 2}.get(shot.step_kind, 1)
+        return shot.simulated, role, i
+
+    return max(range(len(shots)), key=cost)
+
+
 def fit_to_length(script: DemoScript, max_seconds: float = DEFAULT_MAX_SECONDS) -> DemoScript:
-    """Cut shots until the demo fits, least important chapter first, last shot first.
+    """Cut shots until the demo fits, least important chapter first.
 
     The intro's title card is never cut, so even a very short demo says what it is.
     Every cut is listed in ``script.dropped`` so the author can see what went.
@@ -72,7 +85,8 @@ def fit_to_length(script: DemoScript, max_seconds: float = DEFAULT_MAX_SECONDS) 
         chapter = droppable()
         if chapter is None:
             break
-        shot = chapter.shots.pop()
+        index = _cut_index(chapter.shots) if chapter.id == "run" else -1
+        shot = chapter.shots.pop(index)
         script.dropped.append({"chapter": chapter.id, "what": shot.what,
                                "seconds": shot.seconds, "why": f"over {max_seconds:g}s"})
         if not chapter.shots:
