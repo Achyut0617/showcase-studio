@@ -21,6 +21,13 @@ def _request_error(status: int, body: bytes, model: str) -> str:
     return f"{prefix} Check the local Ollama server logs."
 
 
+def _token_count(data: dict, key: str) -> int:
+    count = data.get(key, 0)
+    if type(count) is not int or count < 0:
+        raise ValueError("Invalid Ollama token count")
+    return count
+
+
 class OllamaClient:
     price = Price(0, 0)
 
@@ -43,15 +50,22 @@ class OllamaClient:
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError(_request_error(response.status, response.read(4096), self.model))
-            data = json.loads(response.read(4_000_001))
+            body = response.read(4_000_001)
+            if len(body) > 4_000_000:
+                raise ValueError("Ollama chat response exceeds 4 MB")
+            data = json.loads(body)
+            if not isinstance(data, dict):
+                raise ValueError("Unexpected Ollama chat response")
+            if data.get("done") is False or data.get("done_reason") == "length":
+                raise ValueError("Incomplete Ollama generation. Check context and token limits.")
             content = data["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Ollama returned empty content")
-            usage = Usage(int(data.get("prompt_eval_count", 0)), int(data.get("eval_count", 0)))
+            usage = Usage(_token_count(data, "prompt_eval_count"), _token_count(data, "eval_count"))
             return LLMResult(content, self.model, usage)
         except (HTTPException, OSError) as exc:
             raise ValueError("Cannot reach Ollama. Check the service on port 11434.") from exc
-        except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        except (KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("Unexpected Ollama chat response") from exc
         finally:
             conn.close()

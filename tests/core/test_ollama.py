@@ -56,3 +56,30 @@ def test_http_failure_explains_recovery_without_logging_the_body(status, reason,
         assert ("ollama pull" in str(exc.value)) == (status == 404)
         response.read.assert_called_once_with(4096)
         conn.close.assert_called_once()
+
+
+@pytest.mark.parametrize(("extra", "hint"), [
+    ({"done": False}, "Incomplete"),
+    ({"done_reason": "length"}, "Incomplete"),
+    ({"eval_count": -1}, "token count"),
+    ({"prompt_eval_count": True}, "token count"),
+    ({"message": {"content": "   "}}, "empty content"),
+])
+def test_invalid_generations_do_not_enter_the_usage_log(extra, hint):
+    with patch("showcase.core.ollama.HTTPConnection") as factory:
+        response = factory.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps({"message": {"content": "{}"}, **extra})
+        with pytest.raises(ValueError, match=hint):
+            OllamaClient().complete([])
+
+
+@pytest.mark.parametrize("body", [b"not json", b"[]", bytes([255]), b"x" * 4_000_001],
+                         ids=["broken-json", "wrong-shape", "invalid-utf8", "oversize"])
+def test_rejects_invalid_response_body(body):
+    with patch("showcase.core.ollama.HTTPConnection") as factory:
+        response = factory.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = body
+        with pytest.raises(ValueError, match="Ollama chat response"):
+            OllamaClient().complete([])
