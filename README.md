@@ -68,6 +68,10 @@ jobs/<project>-<YYYYMMDD-HHMMSS>/
 
 ## Quick start
 
+For a small local trial, run `showcase run examples/caption-clock --until write_script`.
+The [Caption Clock pilot](docs/caption-clock.md) shows how to check the generated brief,
+distinguish recorded output from a simulated command and review a narrated video.
+
 With Python and the media tools installed:
 
 ```bash
