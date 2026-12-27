@@ -25,16 +25,21 @@ def _line(shot: dict, plan: dict, code_map: dict) -> str:
     if what == f"Source: {plan['project']}":
         return f"Explore the {plan['project']} repository to try it yourself."
     if shot["kind"] == "diagram" and summary and what == "how the modules import each other":
-        return (f"The code map tracks {summary['modules']} modules and "
-                f"{summary['dependency_edges']} imports between them. "
-                "Each arrow points to the module being imported.")
+        modules, edges = summary["modules"], summary["dependency_edges"]
+        module_word = "module" if modules == 1 else "modules"
+        import_word = "import" if edges == 1 else "imports"
+        description = f"The code map tracks {modules} {module_word} and {edges} {import_word}."
+        if edges:
+            description += " Each arrow points to the module being imported."
+        return description
     if shot["kind"] == "code":
         name = Path(path).name
         module = code_map.get("modules", {}).get(path, {})
         if what == f"{path}, used by many modules" and module:
             count = len(module.get("used_by", []))
             doc = module.get("doc")
-            line = f"{count} modules import {name}."
+            subject = "One module imports" if count == 1 else f"{count} modules import"
+            line = f"{subject} {name}."
             if doc and len(doc) <= 110:
                 line += f" {doc}"
             elif callers := module.get("used_by"):

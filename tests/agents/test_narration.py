@@ -1,6 +1,7 @@
 import json
 
 from showcase.agents.captions import captions
+from showcase.agents.timeline import _line
 from showcase.cli import main
 
 
@@ -30,3 +31,20 @@ def test_export_needs_record(tmp_path, sample_source, capsys):
     assert main(["run", sample_source, "--jobs-dir", str(jobs), "--until", "analyze"]) == 0
     assert main(["export", str(next(jobs.iterdir()))]) == 2
     assert "record stage" in capsys.readouterr().err
+
+
+def test_small_project_diagram_narrates_counts_and_only_visible_arrows():
+    diagram = {"kind": "diagram", "what": "how the modules import each other"}
+    plan = {"project": "Example"}
+    summary = {"modules": 2, "dependency_edges": 1}
+    text = _line(diagram, plan, {"summary": summary})
+    assert "2 modules and 1 import." in text and "arrow" in text
+    summary = {"modules": 1, "dependency_edges": 0}
+    text = _line(diagram, plan, {"summary": summary})
+    assert text == "The code map tracks 1 module and 0 imports."
+
+
+def test_narrate_a_single_importing_module():
+    shot = {"kind": "code", "path": "clock.js", "what": "clock.js, used by many modules"}
+    code_map = {"modules": {"clock.js": {"used_by": ["index.js"]}}}
+    assert _line(shot, {"project": "Clock"}, code_map).startswith("One module imports clock.js.")
