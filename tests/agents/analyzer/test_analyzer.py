@@ -64,7 +64,8 @@ def test_analyze_skips_brief_without_llm(tmp_path, sample_source):
     job = make_job(sample_source, tmp_path)
     AnalyzeStage().run(job)
     assert not (job.path / "brief.json").exists()
-    assert "brief: skipped" in (job.path / "logs" / "analyze.log").read_text()
+    log = (job.path / "logs" / "analyze.log").read_text()
+    assert "brief: skipped" in log and "SHOWCASE_LLM_PROVIDER=ollama" in log
 
 
 BRIEF = {
@@ -99,6 +100,10 @@ def test_analyze_fails_after_second_bad_reply(tmp_path, sample_source):
     with pytest.raises(BriefError):
         AnalyzeStage(llm=FakeLLM(["nope", "still nope"])).run(job)
     assert not (job.path / "brief.json").exists()
+    log = (job.path / "logs" / "analyze.log").read_text(encoding="utf-8")
+    assert "code map:" in log
+    assert "brief: failed with BriefError" in log
+    assert "nope" not in log
 
 
 def test_analyze_writes_brief_through_the_gemini_adapter(tmp_path, sample_source):

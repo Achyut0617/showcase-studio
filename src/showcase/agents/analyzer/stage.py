@@ -72,13 +72,21 @@ class AnalyzeStage:
                 f"sensitive files (contents never sent to an LLM): "
                 f"{', '.join(scan['sensitive_files'])}"
             )
+        log = job.path / "logs" / f"{self.name}.log"
         if self._llm is None:
-            lines.append("brief: skipped - no LLM configured (set GEMINI_API_KEY in .env)")
+            lines.append("brief: skipped - no LLM configured "
+                         "(set GEMINI_API_KEY or SHOWCASE_LLM_PROVIDER=ollama in .env)")
         else:
             usage = UsageLog.for_job(job.path, self._budget_usd)
-            brief = generate_brief(job.path, repo, record, code_map, self._llm, usage)
+            try:
+                brief = generate_brief(job.path, repo, record, code_map, self._llm, usage)
+            except Exception as exc:
+                # Record the failing step without logging the prompt or raw provider reply.
+                lines.append(f"brief: failed with {type(exc).__name__}. See showcase status.")
+                log.write_text("\n".join(lines) + "\n", "utf-8")
+                raise
             lines.append(f"brief: written by {brief['model']}, spent ${usage.spent_usd:.4f}")
             if brief["unverified_paths"]:
                 dropped = ", ".join(brief["unverified_paths"])
                 lines.append(f"brief: dropped made-up paths: {dropped}")
-        (job.path / "logs" / f"{self.name}.log").write_text("\n".join(lines) + "\n", "utf-8")
+        log.write_text("\n".join(lines) + "\n", "utf-8")
