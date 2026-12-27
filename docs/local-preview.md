@@ -124,11 +124,22 @@ SHOWCASE_LLM_PROVIDER=ollama
 SHOWCASE_LLM_MODEL=qwen2.5:3b
 ```
 
-The provider contacts the local Ollama chat API on port 11434. It uses JSON
-mode for the analysis brief. A local model can still produce incorrect paths,
+The provider contacts the local Ollama chat API on port 11434. It uses the brief JSON
+schema to constrain generation. A local model can still produce incorrect paths,
 invalid JSON or unsupported claims. Check `brief.json` before relying on it.
 The usage log counts tokens and records zero API fees for local inference.
 Hardware, power and storage costs are outside that accounting.
+
+### Recover from a failed analysis
+
+Check `logs/analyze.log` and `showcase status JOB`. An HTTP 404 can mean the
+selected model is missing. Check `ollama list` against `SHOWCASE_LLM_MODEL`.
+A token repetition error means generation stalled. Try a different installed
+model, then use `showcase resume JOB`. Studio retries malformed briefs once.
+
+To replace a completed analysis, run `showcase reset JOB --from analyze` and
+resume. The next scan moves previous brief files into a `previous-brief-*`
+folder inside the job so you can recover edits. The usage log remains cumulative.
 
 ### Docker Compose
 
