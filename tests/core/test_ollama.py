@@ -3,9 +3,12 @@ from unittest.mock import patch
 
 import pytest
 
+from showcase.agents.analyzer.brief import BRIEF_KEYS, SCHEMA
+from showcase.core.job import Job
 from showcase.core.llm import Message, Usage
 from showcase.core.ollama import OllamaClient
 from showcase.core.settings import llm_from_env
+from showcase.core.stages import default_stages
 
 
 def test_local_provider():
@@ -99,3 +102,27 @@ def test_optional_schema_constrains_generation_without_changing_the_prompt():
         assert payload["format"] == schema
         assert payload["messages"] == [{"role": "user", "content": "Describe this project"}]
         assert result.usage == Usage(0, 0)
+
+
+def test_default_analysis_sends_the_full_brief_schema(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHOWCASE_LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("SHOWCASE_LLM_MODEL", "tiny")
+    repo = tmp_path / "sample"
+    repo.mkdir()
+    (repo / "main.py").write_text("print(42)", encoding="utf-8")
+    job = Job.create(str(repo), tmp_path / "jobs")
+    with patch("showcase.core.ollama.HTTPConnection") as factory:
+        conn = factory.return_value
+        response = conn.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps({"message": {"content": SCHEMA}})
+        default_stages()[0].run(job)
+        schema = json.loads(conn.request.call_args.args[2])["format"]
+    assert schema["required"] == list(BRIEF_KEYS)
+    assert schema["additionalProperties"] is False
+    fields = schema["properties"]
+    assert fields["how_it_works"] == {"type": "array", "items": {"type": "string"}}
+    assert fields["entry_points"]["items"]["required"] == ["path", "what"]
+    files = fields["architecture"]["items"]["properties"]["files"]
+    assert files == {"type": "array", "items": {"type": "string"}}
+    assert json.loads((job.path / "brief.json").read_text("utf-8"))["model"] == "tiny"

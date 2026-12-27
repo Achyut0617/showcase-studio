@@ -86,7 +86,9 @@ def llm_api_key(environ: Mapping[str, str] | None = None) -> str:
             or environ.get("GOOGLE_API_KEY", "").strip())
 
 
-def llm_from_env(environ: Mapping[str, str] | None = None) -> LLMClient | None:
+def llm_from_env(
+    environ: Mapping[str, str] | None = None, *, response_schema: dict | None = None
+) -> LLMClient | None:
     """The configured model client, or None when no API key is set."""
     environ = os.environ if environ is None else environ
     provider = environ.get("SHOWCASE_LLM_PROVIDER", "").strip().lower() or "gemini"
@@ -96,7 +98,7 @@ def llm_from_env(environ: Mapping[str, str] | None = None) -> LLMClient | None:
         )
     if provider == "ollama":
         host = environ.get("SHOWCASE_OLLAMA_HOST", "").strip() or "127.0.0.1"
-        return OllamaClient(llm_model(environ), host)
+        return OllamaClient(llm_model(environ), host, response_schema=response_schema)
     key = llm_api_key(environ)
     if not key:
         return None

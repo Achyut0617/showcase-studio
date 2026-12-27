@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from typing import Protocol
 
+from showcase.agents.analyzer.schema import BRIEF_SCHEMA
 from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.demo.stage import PlanDemoStage
 from showcase.agents.docs.writer import WriteDocsStage
@@ -95,7 +96,7 @@ class PublishStage:
 
 def default_stages(*, personal: bool = False) -> list[Stage]:
     real: dict[str, Stage] = {
-        "analyze": AnalyzeStage(llm=llm_from_env()),  # None without GEMINI_API_KEY
+        "analyze": AnalyzeStage(llm=llm_from_env(response_schema=BRIEF_SCHEMA)),
         "research_style": ResearchStyleStage(),
         "write_docs": WriteDocsStage(),
         "run": RunStage(),
