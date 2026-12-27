@@ -128,6 +128,27 @@ def test_parse_rejects_bad_replies(reply, msg):
         parse_brief_reply(reply, KNOWN)
 
 
+@pytest.mark.parametrize("key,value", [
+    ("name", 42), ("one_liner", ["A chat app"]), ("problem", None), ("audience", {}),
+    ("tech_stack", ["Python", False]), ("notable", [" "]), ("how_to_run", [["npm start"]]),
+    ("open_questions", [{"question": "Which database?"}]),
+])
+def test_rejects_non_text_fields_before_rendering(key, value):
+    with pytest.raises(BriefError, match=key):
+        parse_brief_reply(json.dumps(good_reply(**{key: value})), KNOWN)
+
+
+def test_invalid_audience_never_leaves_a_partially_written_brief(tmp_path):
+    ingest, cm = make_repo(tmp_path)
+    model = FakeLLM([json.dumps(good_reply(audience=None))] * 2)
+    log = UsageLog.for_job(tmp_path, budget_usd=1)
+    with pytest.raises(BriefError, match="audience"):
+        generate_brief(tmp_path, tmp_path, ingest, cm, model, log)
+    assert len(model.prompts) == 2
+    assert not (tmp_path / "brief.json").exists()
+    assert not (tmp_path / "brief.md").exists()
+
+
 @pytest.mark.parametrize("step", ["app/main.py", " `./app/main.py`. ", "   ", ["app/main.py"]])
 def test_workflow_steps_must_explain_an_action(step):
     with pytest.raises(BriefError, match="how_it_works"):

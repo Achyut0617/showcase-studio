@@ -172,6 +172,14 @@ def _extract_json(text: str) -> dict:
     return data
 
 
+def _check_text_list(value: object, field: str) -> None:
+    if not isinstance(value, list):
+        raise BriefError(f"`{field}` must be a list")
+    for i, item in enumerate(value):
+        if not isinstance(item, str) or not item.strip():
+            raise BriefError(f"`{field}[{i}]` must be a non-empty string")
+
+
 def parse_brief_reply(text: str, known: set[str]) -> dict:
     """Validate the reply; drop file references that are not in the repo.
 
@@ -182,14 +190,16 @@ def parse_brief_reply(text: str, known: set[str]) -> dict:
     missing = [k for k in BRIEF_KEYS if k not in data]
     if missing:
         raise BriefError(f"reply is missing keys: {', '.join(missing)}")
-    for key in ("how_it_works", "architecture", "tech_stack", "entry_points",
-                "how_to_run", "notable", "open_questions"):
+    for key in ("name", "one_liner", "problem", "audience"):
+        if not isinstance(data[key], str):
+            raise BriefError(f"`{key}` must be a string")
+    for key in ("how_it_works", "tech_stack", "how_to_run", "notable", "open_questions"):
+        _check_text_list(data[key], key)
+    for key in ("architecture", "entry_points"):
         if not isinstance(data[key], list):
             raise BriefError(f"`{key}` must be a list")
 
     for i, step in enumerate(data["how_it_works"]):
-        if not isinstance(step, str) or not step.strip():
-            raise BriefError(f"`how_it_works[{i}]` must be a non-empty sentence")
         path = step.strip().removesuffix(".").strip("`").removeprefix("./")
         if path in known:
             raise BriefError(
