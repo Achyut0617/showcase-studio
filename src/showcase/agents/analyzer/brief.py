@@ -25,7 +25,8 @@ BRIEF_KEYS = (
 SYSTEM = """You are the Analyzer in Project Showcase Studio. You explain a codebase to \
 engineers who have never seen it. Use only the material given: if something is not \
 shown, say so in open_questions instead of guessing. Every file path you mention must \
-appear in the material. In how_it_works, write a sentence for each step explaining \
+appear in the material. Only list entry points identified in the code map. \
+In how_it_works, write a sentence for each step explaining \
 what the file does and any result shown. If the flow is unknown, use an empty list \
 and ask about it in open_questions. Reply with one JSON object and nothing else."""
 
@@ -34,13 +35,15 @@ SCHEMA = """{
   "one_liner": "what it is, in one sentence",
   "problem": "the problem it solves and for whom",
   "audience": "who would use it",
-  "how_it_works": ["ordered steps of the main flow, each naming the files involved"],
+  "how_it_works": ["Complete sentence describing what happens to the input and what comes out."],
   "architecture": [{"component": "name", "files": ["path"], "role": "what it does"}],
   "tech_stack": ["language, framework or service actually used"],
-  "entry_points": [{"path": "file", "what": "how it is started and what it does"}],
+  "entry_points": [{"path": "file", "what": "how this code map entry point \
+starts the application"}],
   "how_to_run": ["setup and run steps supported by the manifests or README"],
   "notable": ["design choices or techniques worth showing in a demo"],
-  "open_questions": ["things the material does not answer"]
+  "open_questions": ["a question ending in ? that the supplied files do not answer, \
+or use an empty list"]
 }"""
 
 
