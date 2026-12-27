@@ -25,7 +25,9 @@ BRIEF_KEYS = (
 SYSTEM = """You are the Analyzer in Project Showcase Studio. You explain a codebase to \
 engineers who have never seen it. Use only the material given: if something is not \
 shown, say so in open_questions instead of guessing. Every file path you mention must \
-appear in the material. Reply with one JSON object and nothing else."""
+appear in the material. In how_it_works, write a sentence for each step explaining \
+what the file does and any result shown. If the flow is unknown, use an empty list \
+and ask about it in open_questions. Reply with one JSON object and nothing else."""
 
 SCHEMA = """{
   "name": "project name",
@@ -184,6 +186,16 @@ def parse_brief_reply(text: str, known: set[str]) -> dict:
                 "how_to_run", "notable", "open_questions"):
         if not isinstance(data[key], list):
             raise BriefError(f"`{key}` must be a list")
+
+    for i, step in enumerate(data["how_it_works"]):
+        if not isinstance(step, str) or not step.strip():
+            raise BriefError(f"`how_it_works[{i}]` must be a non-empty sentence")
+        path = step.strip().removesuffix(".").strip("`").removeprefix("./")
+        if path in known:
+            raise BriefError(
+                f"`how_it_works[{i}]` gives only a filename. Explain what the file does "
+                "and include any example result shown in the material"
+            )
 
     unverified: set[str] = set()
     for comp in data["architecture"]:

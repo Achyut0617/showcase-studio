@@ -5,11 +5,13 @@ import pytest
 from showcase.agents.analyzer.brief import (
     BriefError,
     build_brief_prompt,
+    generate_brief,
     parse_brief_reply,
     render_brief_md,
 )
 from showcase.agents.analyzer.codemap import build_code_map
 from showcase.agents.analyzer.ingest import scan_tree
+from showcase.core.llm import FakeLLM, UsageLog
 
 
 def make_repo(root, extra=None):
@@ -124,6 +126,27 @@ def test_parse_accepts_prose_around_json():
 def test_parse_rejects_bad_replies(reply, msg):
     with pytest.raises(BriefError, match=msg):
         parse_brief_reply(reply, KNOWN)
+
+
+@pytest.mark.parametrize("step", ["app/main.py", " `./app/main.py`. ", "   ", ["app/main.py"]])
+def test_workflow_steps_must_explain_an_action(step):
+    with pytest.raises(BriefError, match="how_it_works"):
+        parse_brief_reply(json.dumps(good_reply(how_it_works=[step])), KNOWN)
+
+
+def test_unknown_workflow_can_be_left_empty():
+    reply = good_reply(how_it_works=[], open_questions=["What starts the server?"])
+    assert parse_brief_reply(json.dumps(reply), KNOWN)["how_it_works"] == []
+
+
+def test_retry_asks_for_an_explanation_instead_of_a_filename(tmp_path):
+    ingest, cm = make_repo(tmp_path)
+    bad = good_reply(how_it_works=["app/main.py"])
+    model = FakeLLM([json.dumps(bad), json.dumps(good_reply())])
+    log = UsageLog.for_job(tmp_path, budget_usd=1)
+    brief = generate_brief(tmp_path, tmp_path, ingest, cm, model, log)
+    assert "Explain what the file does" in model.prompts[1][-1].content
+    assert brief["how_it_works"] == good_reply()["how_it_works"]
 
 
 def test_render_markdown():
