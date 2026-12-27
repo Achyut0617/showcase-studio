@@ -4,9 +4,11 @@ import json
 import os
 from pathlib import Path
 
+from showcase.agents.analyzer.stage import AnalyzeStage
 from showcase.agents.runner.availability import Readiness
 from showcase.agents.runner.stage import RunStage
 from showcase.core.job import Job
+from showcase.core.llm import FakeLLM
 from showcase.core.orchestrator import run_job
 from showcase.core.stages import default_stages
 
@@ -45,3 +47,38 @@ def test_caption_clock_walkthrough(tmp_path, monkeypatch):
         assert report["steps"] == []
         assert "SIMULATED" in replay
         assert "00:01:02,500" not in replay
+
+
+def test_short_walkthrough_keeps_the_example_after_a_brief_retry(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHOWCASE_DEMO_SECONDS", "55")
+    job = Job.create(str(SAMPLE), tmp_path / "jobs")
+    example = "Run `npm start` to convert 62500 milliseconds to 00:01:02,500."
+    brief = {
+        "name": "Caption Clock",
+        "one_liner": "A command-line tool for converting milliseconds to SRT timestamps.",
+        "problem": "Subtitle editors need a way to quickly convert time values.",
+        "audience": "Subtitle editors",
+        "how_it_works": ["index.js reads the input and clock.js formats the timestamp."],
+        "architecture": [
+            {"component": path, "files": [path], "role": role}
+            for path, role in (("index.js", "Reads input"), ("clock.js", "Formats the value"),
+                               ("test.js", "Checks output"))
+        ],
+        "tech_stack": ["Node.js"],
+        "entry_points": [{"path": "index.js", "what": "Starts the command"}],
+        "how_to_run": [example],
+        "notable": [],
+        "open_questions": [],
+    }
+    model = FakeLLM([json.dumps({**brief, "how_it_works": ["index.js"]}), json.dumps(brief)])
+    overrides = {
+        "analyze": AnalyzeStage(llm=model),
+        "run": RunStage(ready=lambda image: Readiness(False, "offline test")),
+    }
+    stages = [overrides.get(stage.name, stage) for stage in default_stages()]
+    assert run_job(job, stages, until="write_script") == "stopped"
+    assert len(model.prompts) == 2
+    narration = (job.path / "narration" / "script.txt").read_text("utf-8")
+    assert example in narration
+    assert "Simulated." in narration
+    assert "00:01:02,500" not in (job.path / "run_report.json").read_text("utf-8")
