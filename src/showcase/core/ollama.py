@@ -9,6 +9,18 @@ from showcase.core.llm import LLMResult, Message, Price, Usage
 DEFAULT_LOCAL_MODEL = "qwen2.5:3b"
 
 
+def _request_error(status: int, body: bytes, model: str) -> str:
+    # Do not copy server text into job.json. It may contain parts of the request.
+    prefix = f"Ollama HTTP {status}."
+    if status == 404:
+        return f"{prefix} Check the model name with ollama list or run ollama pull {model}."
+    if b"token repeat limit" in body.lower():
+        return f"{prefix} Generation hit the token repeat limit. Try a different local model."
+    if status in {429, 503}:
+        return f"{prefix} The model server is busy. Retry when capacity is available."
+    return f"{prefix} Check the local Ollama server logs."
+
+
 class OllamaClient:
     price = Price(0, 0)
 
@@ -30,7 +42,7 @@ class OllamaClient:
                          {"Content-Type": "application/json"})
             response = conn.getresponse()
             if response.status != 200:
-                raise ValueError(f"Ollama HTTP {response.status}. Check ollama pull {self.model}")
+                raise ValueError(_request_error(response.status, response.read(4096), self.model))
             data = json.loads(response.read(4_000_001))
             content = data["message"]["content"]
             if not isinstance(content, str) or not content.strip():

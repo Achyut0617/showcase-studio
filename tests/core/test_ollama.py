@@ -36,3 +36,23 @@ def test_local_endpoint_and_connection_error():
         with pytest.raises(ValueError, match="Cannot reach"):
             OllamaClient().complete([])
         factory.return_value.close.assert_called_once()
+
+
+@pytest.mark.parametrize(("status", "reason", "hint"), [
+    (404, "model not found", "ollama pull tiny"),
+    (500, "prediction aborted, token repeat limit reached", "token repeat limit"),
+    (500, "unexpected", "server logs"),
+    (503, "overloaded", "busy"),
+])
+def test_http_failure_explains_recovery_without_logging_the_body(status, reason, hint):
+    with patch("showcase.core.ollama.HTTPConnection") as factory:
+        conn = factory.return_value
+        response = conn.getresponse.return_value
+        response.status = status
+        response.read.return_value = json.dumps({"error": reason + " private-data"}).encode()
+        with pytest.raises(ValueError, match=hint) as exc:
+            OllamaClient("tiny").complete([])
+        assert "private-data" not in str(exc.value)
+        assert ("ollama pull" in str(exc.value)) == (status == 404)
+        response.read.assert_called_once_with(4096)
+        conn.close.assert_called_once()
