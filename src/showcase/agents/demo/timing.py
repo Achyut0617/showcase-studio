@@ -47,7 +47,7 @@ def time_script(script: DemoScript, run_report: dict | None = None) -> DemoScrip
     for chapter in script.chapters:
         for shot in chapter.shots:
             ran_for, kind = took.get(shot.command or "", (None, None))
-            shot.seconds = shot_seconds(shot, ran_for, kind)
+            shot.seconds = shot_seconds(shot, ran_for, shot.step_kind or kind)
     return script
 
 

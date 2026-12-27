@@ -136,7 +136,9 @@ def run_chapter(a: Analysis) -> Chapter | None:
     shots = []
     for step in steps:
         status = step.get("status")
-        shots.append(Shot("terminal", _STEP_WHAT.get(step.get("kind"), "run a command"),
+        step_kind = step.get("kind")
+        shots.append(Shot("terminal", _STEP_WHAT.get(step_kind, "run a command"),
+                          step_kind=step_kind,
                           command=step["command"].strip(), status=status,
                           simulated=whole_run_simulated or status not in _REAL))
     if not shots:

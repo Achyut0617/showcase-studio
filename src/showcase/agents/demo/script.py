@@ -24,6 +24,7 @@ class Shot:
     status: str | None = None  # how the command ended in the run report
     simulated: bool = False  # True when the clip shows predicted, not recorded, output
     seconds: float = 0.0
+    step_kind: str | None = None  # install, run or test, as classified by the runner
 
     def __post_init__(self) -> None:
         if self.kind not in SHOT_KINDS:

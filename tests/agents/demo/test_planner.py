@@ -109,6 +109,7 @@ def test_run_chapter_from_a_real_run(make_analysis):
     ch = run_chapter(make_analysis(run_report=REAL_RUN))
     assert [(s.command, s.simulated) for s in ch.shots] == [
         ("npm ci", False), ("npm start", False), ("npm test", True)]
+    assert [s["step_kind"] for s in ch.to_dict()["shots"]] == ["install", "run", "test"]
     assert ch.shots[1].what == "start the project" and ch.source == "run_report.json"
 
 
@@ -124,6 +125,7 @@ def test_nothing_ran_shows_the_plan_as_simulated(make_analysis):
     ch = run_chapter(make_analysis(run_report=report))
     assert [(s.command, s.status, s.simulated) for s in ch.shots] == [
         ("go run .", "not_run", True)]
+    assert ch.shots[0].step_kind == "run"
 
 
 def test_no_report_or_nothing_planned_means_no_run_chapter(make_analysis):

@@ -40,6 +40,15 @@ def test_time_script_fills_every_shot():
     assert script.total_seconds == 25.0
 
 
+def test_repeated_commands_keep_their_own_planned_roles():
+    shots = [Shot("terminal", "check", command="make", step_kind=kind)
+             for kind in ("run", "test")]
+    script = DemoScript("X", True, "offline", [
+        Chapter("run", "Run", "g", 2, "run_report.json", shots)])
+    time_script(script)
+    assert [s.seconds for s in shots] == [12.0, 8.0]
+
+
 def _script():
     def ch(cid, prio, n):
         return Chapter(cid, cid, "g", prio, "brief.json",
