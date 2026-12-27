@@ -160,12 +160,18 @@ def _extract_json(text: str) -> dict:
     if text.startswith("```"):
         text = text.split("\n", 1)[1] if "\n" in text else ""
         text = text.rsplit("```", 1)[0]
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end < start:
-        raise BriefError("reply contains no JSON object")
     try:
-        data = json.loads(text[start : end + 1])
-    except json.JSONDecodeError as exc:
+        # Parse the full reply first. Slicing straight to the braces would silently
+        # accept a top-level array containing a single object.
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            # Some providers surround the object with prose.
+            start, end = text.find("{"), text.rfind("}")
+            if start == -1 or end < start:
+                raise BriefError("reply contains no JSON object") from None
+            data = json.loads(text[start : end + 1])
+    except (ValueError, RecursionError) as exc:
         raise BriefError(f"reply is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise BriefError("reply JSON is not an object")

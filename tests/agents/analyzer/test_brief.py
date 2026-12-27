@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import pytest
 
@@ -147,6 +148,8 @@ def test_parse_accepts_prose_around_json():
     ("no json here", "no JSON object"),
     ("{broken", "no JSON object"),
     ('{"a": }', "not valid JSON"),
+    (json.dumps([good_reply()]), "not an object"),
+    ("```json\n" + json.dumps([good_reply()]) + "\n```", "not an object"),
     (json.dumps({"name": "x"}), "missing keys"),
     (json.dumps(good_reply(tech_stack="Python")), "`tech_stack` must be a list"),
     (json.dumps(good_reply(entry_points=[{"what": "x"}])), "need a `path`"),
@@ -154,6 +157,12 @@ def test_parse_accepts_prose_around_json():
 def test_parse_rejects_bad_replies(reply, msg):
     with pytest.raises(BriefError, match=msg):
         parse_brief_reply(reply, KNOWN)
+
+
+def test_decoder_recursion_limit_is_a_retryable_brief_error():
+    with patch("showcase.agents.analyzer.brief.json.loads", side_effect=RecursionError):
+        with pytest.raises(BriefError, match="not valid JSON"):
+            parse_brief_reply("{}", KNOWN)
 
 
 @pytest.mark.parametrize("key,value", [
