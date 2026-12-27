@@ -8,9 +8,11 @@ T1.4 turns these into brief.json / brief.md with an LLM.
 from __future__ import annotations
 
 import json
+import tempfile
 from datetime import datetime
+from pathlib import Path
 
-from showcase.agents.analyzer.brief import generate_brief
+from showcase.agents.analyzer.brief import BRIEF_JSON, BRIEF_MD, generate_brief
 from showcase.agents.analyzer.codemap import build_code_map
 from showcase.agents.analyzer.ingest import fetch_source, scan_tree
 from showcase.core.job import Job
@@ -18,6 +20,16 @@ from showcase.core.llm import LLMClient, UsageLog
 
 INGEST_FILE = "ingest.json"
 CODE_MAP_FILE = "code_map.json"
+
+
+def _archive_previous_brief(folder: Path) -> None:
+    """Keep hand edits for comparison, but never reuse them for a new source scan."""
+    previous = [folder / name for name in (BRIEF_JSON, BRIEF_MD)]
+    files = [path for path in previous if path.is_file() or path.is_symlink()]
+    if files:
+        backup = Path(tempfile.mkdtemp(prefix="previous-brief-", dir=folder))
+        for path in files:
+            path.rename(backup / path.name)
 
 
 class AnalyzeStage:
@@ -46,6 +58,7 @@ class AnalyzeStage:
             "repo_dir": "input/repo",
             **scan,
         }
+        _archive_previous_brief(job.path)
         (job.path / INGEST_FILE).write_text(json.dumps(record, indent=2), encoding="utf-8")
         code_map = build_code_map(repo, scan)
         (job.path / CODE_MAP_FILE).write_text(json.dumps(code_map, indent=2), encoding="utf-8")

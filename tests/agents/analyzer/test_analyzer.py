@@ -129,3 +129,20 @@ def test_analyze_writes_brief_through_the_gemini_adapter(tmp_path, sample_source
     assert "Analyzer" in sent[0]["systemInstruction"]["parts"][0]["text"]
     log = (job.path / "logs" / "analyze.log").read_text()
     assert "brief: written by gemini-3.5-flash-lite, spent $0.0016" in log
+
+
+def test_reanalysis_without_a_model_archives_the_edited_brief(tmp_path, sample_source):
+    from showcase.agents.docs.writer import load_analysis
+    from showcase.core.llm import FakeLLM
+
+    job = make_job(sample_source, tmp_path)
+    AnalyzeStage(llm=FakeLLM([json.dumps(BRIEF)])).run(job)
+    (job.path / "brief.md").write_text("My edited draft", encoding="utf-8")
+    AnalyzeStage().run(job)
+
+    assert load_analysis(job.path).brief is None
+    assert not (job.path / "brief.md").exists()
+    backup, = job.path.glob("previous-brief-*")
+    assert (backup / "brief.md").read_text("utf-8") == "My edited draft"
+    assert json.loads((backup / "brief.json").read_text("utf-8"))["name"] == "NearbyConnect"
+    assert (job.path / "logs" / "llm_usage.jsonl").is_file()
