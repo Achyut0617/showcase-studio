@@ -27,7 +27,9 @@ not a setting
 
 def test_load_env_file_never_overrides_the_real_environment(tmp_path):
     env_file = tmp_path / ".env"
-    env_file.write_text("﻿GEMINI_API_KEY=from-file\nSHOWCASE_JOBS_DIR=elsewhere\n")
+    env_file.write_text(
+        "GEMINI_API_KEY=from-file\nSHOWCASE_JOBS_DIR=elsewhere\n", encoding="utf-8-sig"
+    )
     environ = {"GEMINI_API_KEY": "from-shell"}
     assert load_env_file(env_file, environ) == ["SHOWCASE_JOBS_DIR"]
     assert environ == {"GEMINI_API_KEY": "from-shell", "SHOWCASE_JOBS_DIR": "elsewhere"}
