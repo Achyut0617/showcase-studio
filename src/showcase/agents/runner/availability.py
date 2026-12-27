@@ -22,7 +22,10 @@ def _failed_probe(probe: str, stderr: str, image: str) -> Readiness:
     """Keep local paths and endpoints out of run reports and video captions."""
     error = stderr.lower()
     if probe == "docker image inspect" and ("no such image" in error or "no such object" in error):
-        return Readiness(False, f"the sandbox image {image} is not built", "make sandbox")
+        if image == DEFAULT_IMAGE:
+            return Readiness(False, f"the sandbox image {image} is not built", "make sandbox")
+        return Readiness(False, "the configured sandbox image is missing",
+                         "build the custom image locally or check SHOWCASE_SANDBOX_IMAGE")
     for line in error.splitlines():
         if "permission denied" not in line and "access is denied" not in line:
             continue

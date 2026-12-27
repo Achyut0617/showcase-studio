@@ -54,9 +54,19 @@ def test_warning_alone_does_not_block_a_successful_check():
 
 
 def test_image_not_built_points_at_make_sandbox():
-    run = runner_failing_on("inspect", stderr="Error response from daemon: No such image: my-img")
-    result = sandbox_ready("my-img", which=has_docker, runner=run)
-    assert not result.ok and "my-img" in result.reason and result.fix == "make sandbox"
+    run = runner_failing_on("inspect", stderr="Error response from daemon: No such image: sandbox")
+    result = sandbox_ready(which=has_docker, runner=run)
+    assert not result.ok and "showcase-sandbox:base" in result.reason
+    assert result.fix == "make sandbox"
+
+
+def test_missing_custom_image_does_not_suggest_building_default_or_reveal_registry():
+    image = "private.example.com/demo:latest"
+    run = runner_failing_on("inspect", stderr=f"Error: No such object: {image}")
+    result = sandbox_ready(image, which=has_docker, runner=run)
+    assert run.seen[-1][-1] == image
+    assert not result.ok and "SHOWCASE_SANDBOX_IMAGE" in result.fix
+    assert "make sandbox" not in result.fix and image not in str(result)
 
 
 def test_failed_inspection_does_not_imply_missing_image():
