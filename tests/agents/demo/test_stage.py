@@ -68,3 +68,22 @@ def test_length_setting_is_read(monkeypatch, job):
     monkeypatch.setenv("SHOWCASE_DEMO_SECONDS", "20")
     PlanDemoStage().run(job)
     assert written(job)["total_seconds"] <= 20
+
+
+def test_short_architecture_led_preview_keeps_the_simulated_start(job):
+    (job.path / "style.json").write_text(json.dumps({
+        "lead": "architecture", "code_seconds": 10, "diagram_seconds": 8, "title_min": 3}))
+    (job.path / "run_report.json").write_text(json.dumps({
+        "simulated": True, "reason": "Docker offline",
+        "plan": {"steps": [{"command": "npm install", "kind": "install"},
+                           {"command": "npm start", "kind": "run"},
+                           {"command": "npm test", "kind": "test"}]}}))
+    # Only enough room for title, first code shot and start.
+    PlanDemoStage(max_seconds=25).run(job)
+    plan = written(job)
+    assert plan["total_seconds"] == 25
+    assert [chapter["id"] for chapter in plan["chapters"]] == ["intro", "architecture", "run"]
+    start, = plan["chapters"][-1]["shots"]
+    assert start["command"] == "npm start"
+    assert start["simulated"] and start["status"] == "not_run"
+    assert "Docker offline" in (job.path / "demo_plan.md").read_text(encoding="utf-8")

@@ -54,15 +54,34 @@ def time_script(script: DemoScript, run_report: dict | None = None) -> DemoScrip
 DEFAULT_MAX_SECONDS = 120
 
 
+def _shot_order(shots: list[Shot]) -> list[int]:
+    """Prefer real footage, then runs over tests and setup. Keep ties in plan order."""
+    def rank(i: int) -> tuple[bool, int]:
+        shot = shots[i]
+        role = {"run": 0, "test": 1, "install": 2}.get(shot.step_kind, 1)
+        return shot.simulated, role
+
+    return sorted(range(len(shots)), key=rank)
+
+
 def _keep_order(script: DemoScript) -> list[tuple[int, int]]:
-    """Order shots by chapter priority, favoring real runs over tests and setup."""
-    order = []
-    for ci, chapter in enumerate(script.chapters):
-        for si, shot in enumerate(chapter.shots):
-            role = {"run": 0, "test": 1, "install": 2}.get(shot.step_kind, 1)
-            # On ties, the earlier chapter is cut first, from the end.
-            order.append((chapter.priority, -ci, shot.simulated, role, si))
-    return [(-neg_ci, si) for _, neg_ci, _, _, si in sorted(order)]
+    """Reserve the title, style lead and one run before supporting details."""
+    first, rest = [], []
+    # On tied priorities the earlier chapter is cut first.
+    chapters = sorted(reversed(range(len(script.chapters))),
+                      key=lambda ci: script.chapters[ci].priority)
+    for ci in chapters:
+        chapter = script.chapters[ci]
+        if not chapter.shots:
+            continue
+        indices = _shot_order(chapter.shots)
+        # apply_style promotes the chosen lead to priority 2 after the intro.
+        lead = chapter.priority == 2 and chapter.id in ("architecture", "entry")
+        run = chapter.id == "run" and chapter.shots[indices[0]].step_kind == "run"
+        if chapter.id == "intro" or lead or run:
+            first.append((ci, indices.pop(0)))
+        rest.extend((ci, si) for si in indices)
+    return first + rest
 
 
 def fit_to_length(script: DemoScript, max_seconds: float = DEFAULT_MAX_SECONDS) -> DemoScript:
