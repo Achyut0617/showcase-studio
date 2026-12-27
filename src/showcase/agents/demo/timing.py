@@ -54,41 +54,42 @@ def time_script(script: DemoScript, run_report: dict | None = None) -> DemoScrip
 DEFAULT_MAX_SECONDS = 120
 
 
-def _cut_index(shots: list[Shot]) -> int:
-    """Keep real commands first, then prefer showing the project over setup.
-
-    Break ties by trimming from the end, leaving playback order untouched.
-    """
-    def cost(i: int) -> tuple[bool, int, int]:
-        shot = shots[i]
-        role = {"run": 0, "test": 1, "install": 2}.get(shot.step_kind, 1)
-        return shot.simulated, role, i
-
-    return max(range(len(shots)), key=cost)
+def _keep_order(script: DemoScript) -> list[tuple[int, int]]:
+    """Order shots by chapter priority, favoring real runs over tests and setup."""
+    order = []
+    for ci, chapter in enumerate(script.chapters):
+        for si, shot in enumerate(chapter.shots):
+            role = {"run": 0, "test": 1, "install": 2}.get(shot.step_kind, 1)
+            # On ties, the earlier chapter is cut first, from the end.
+            order.append((chapter.priority, -ci, shot.simulated, role, si))
+    return [(-neg_ci, si) for _, neg_ci, _, _, si in sorted(order)]
 
 
 def fit_to_length(script: DemoScript, max_seconds: float = DEFAULT_MAX_SECONDS) -> DemoScript:
-    """Cut shots until the demo fits, least important chapter first.
+    """Allocate time in priority order and play the surviving shots in plan order.
 
-    The intro's title card is never cut, so even a very short demo says what it is.
-    Every cut is listed in ``script.dropped`` so the author can see what went.
+    When a long shot will not fit, shorter ones can still use the remaining time.
+    The intro title always stays. Report cuts from least to most important.
     """
-    def droppable():
-        order = sorted(script.chapters, key=lambda c: -c.priority)
-        for chapter in order:
-            floor = 1 if chapter.id == "intro" else 0
-            if len(chapter.shots) > floor:
-                return chapter
-        return None
+    if script.total_seconds <= max_seconds:
+        return script
 
-    while script.total_seconds > max_seconds:
-        chapter = droppable()
-        if chapter is None:
-            break
-        index = _cut_index(chapter.shots) if chapter.id == "run" else -1
-        shot = chapter.shots.pop(index)
+    remaining = max_seconds
+    cuts = []
+    for ci, si in _keep_order(script):
+        chapter = script.chapters[ci]
+        shot = chapter.shots[si]
+        if shot.seconds <= remaining or (chapter.id == "intro" and si == 0):
+            remaining = round(remaining - shot.seconds, 1)
+        else:
+            cuts.append((ci, si))
+
+    for ci, si in reversed(cuts):
+        chapter = script.chapters[ci]
+        shot = chapter.shots[si]
         script.dropped.append({"chapter": chapter.id, "what": shot.what,
                                "seconds": shot.seconds, "why": f"over {max_seconds:g}s"})
-        if not chapter.shots:
-            script.chapters.remove(chapter)
+    for ci, si in sorted(cuts, reverse=True):
+        script.chapters[ci].shots.pop(si)
+    script.chapters[:] = [c for c in script.chapters if c.shots]
     return script

@@ -101,3 +101,15 @@ def test_fit_prefers_real_output_and_keeps_the_first_of_equal_runs():
     )
     fit_to_length(s, 8)
     assert [(x.what, x.simulated) for x in s.chapters[1].shots] == [("started", False)]
+
+
+def test_fit_uses_time_left_by_an_oversized_command():
+    s = _terminal_script(
+        Shot("terminal", "setup", step_kind="install", seconds=4),
+        Shot("terminal", "start", step_kind="run", seconds=15),
+        Shot("terminal", "check", step_kind="test", seconds=8),
+    )
+    fit_to_length(s, 15)
+    assert s.total_seconds == 15
+    assert [shot.what for shot in s.chapters[1].shots] == ["setup", "check"]
+    assert [d["what"] for d in s.dropped] == ["start"]
