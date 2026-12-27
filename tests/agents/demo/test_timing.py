@@ -113,3 +113,13 @@ def test_fit_uses_time_left_by_an_oversized_command():
     assert s.total_seconds == 15
     assert [shot.what for shot in s.chapters[1].shots] == ["setup", "check"]
     assert [d["what"] for d in s.dropped] == ["start"]
+
+
+def test_a_real_install_does_not_mask_a_simulated_start():
+    s = _terminal_script(
+        Shot("terminal", "setup", step_kind="install", status="ok", seconds=4),
+        Shot("terminal", "start", step_kind="run", status="failed", simulated=True, seconds=12),
+    )
+    fit_to_length(s, 15)
+    start, = s.chapters[1].shots
+    assert start.step_kind == "run" and start.status == "failed" and start.simulated

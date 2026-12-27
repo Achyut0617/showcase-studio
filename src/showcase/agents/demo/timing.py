@@ -77,9 +77,15 @@ def _keep_order(script: DemoScript) -> list[tuple[int, int]]:
         indices = _shot_order(chapter.shots)
         # apply_style promotes the chosen lead to priority 2 after the intro.
         lead = chapter.priority == 2 and chapter.id in ("architecture", "entry")
-        run = chapter.id == "run" and chapter.shots[indices[0]].step_kind == "run"
-        if chapter.id == "intro" or lead or run:
+        if chapter.id == "intro" or lead:
             first.append((ci, indices.pop(0)))
+        elif chapter.id == "run":
+            # A successful install should never stand in for the start command.
+            # Choose a real run where possible, retaining the label on a fallback.
+            runs = (i for i in indices if chapter.shots[i].step_kind == "run")
+            if (start := next(runs, None)) is not None:
+                first.append((ci, start))
+                indices.remove(start)
         rest.extend((ci, si) for si in indices)
     return first + rest
 
