@@ -62,3 +62,17 @@ def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dic
             digest.update(chunk)
     if count != expected["bytes"] or digest.hexdigest() != expected["sha256"]:
         raise ValueError(f"Release member checksum changed: {name}")
+
+
+
+def verify_archive(path: Path, expected: dict) -> dict:
+    """Check a ZIP without extracting, executing or trusting its member paths."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Release archive missing or not a regular file")
+    try:
+        with zipfile.ZipFile(path) as bundle:
+            for entry in checked_members(bundle, expected):
+                verify_member(bundle, entry, expected[entry.filename])
+        return artifact_details(path)
+    except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as exc:
+        raise ValueError(f"Could not read release archive: {exc}") from exc

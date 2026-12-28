@@ -79,3 +79,27 @@ def test_verify_member_rejects_symlink(tmp_path):
     with zipfile.ZipFile(path) as bundle:
         with pytest.raises(ValueError, match="not a regular file"):
             verify_member(bundle, bundle.getinfo("a"), {})
+
+
+
+def test_verify_archive_validates_and_fingerprints_zip(job, tmp_path):
+    from showcase.agents.release_check import verify_archive
+
+    job, folder = job
+    expected = release_inventory(job)
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        for name in expected:
+            bundle.write(folder / name, name)
+    assert verify_archive(path, expected) == artifact_details(path)
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_invalid_archive_error_is_actionable(tmp_path, exists):
+    from showcase.agents.release_check import verify_archive
+
+    path = tmp_path / "release.zip"
+    if exists:
+        path.write_bytes(b"not a zip")
+    with pytest.raises(ValueError, match="release archive|Release archive"):
+        verify_archive(path, {})
