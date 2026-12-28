@@ -259,3 +259,21 @@ def test_verify_release_is_read_only_and_binds_to_review(reviewed):
     (reviewed.publish_dir() / "approval.json").unlink()
     with pytest.raises(ValueError, match="Approve"):
         verify_release(reviewed)
+
+
+
+def test_verify_release_command_reports_checksum_and_errors(reviewed, capsys):
+    from showcase.agents.release import release_path
+
+    approve(reviewed)
+    assert run_job(reviewed, default_stages()) == "done"
+    assert main(["verify-release", str(reviewed.path), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert len(result["sha256"]) == 64
+    assert result["file_count"] == 5
+    assert main(["verify-release", str(reviewed.path)]) == 0
+    assert "release verified: 5 files" in capsys.readouterr().out
+    release_path(reviewed).write_bytes(b"bad zip")
+    assert main(["verify-release", str(reviewed.path), "--json"]) == 2
+    out = capsys.readouterr()
+    assert "release archive" in out.err and not out.out

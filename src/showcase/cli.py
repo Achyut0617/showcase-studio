@@ -1,5 +1,6 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
-| export | verify-preview | inspect-preview | review-preview | upload-youtube | voice."""
+| export | verify-preview | inspect-preview | review-preview | verify-release
+| upload-youtube | voice."""
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from showcase.agents.preview_review import inspect_preview
 from showcase.agents.production import editions
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
-from showcase.agents.release import upload_youtube
+from showcase.agents.release import upload_youtube, verify_release
 from showcase.agents.review_page import write_review_page
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
@@ -304,6 +305,9 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument("--json", action="store_true", help="print review metadata as JSON")
     review = sub.add_parser("review-preview", help="create a private offline HTML review page")
     review.add_argument("preview_dir", type=Path)
+    release = sub.add_parser("verify-release", help="validate the approved local ZIP")
+    release.add_argument("job_dir", type=Path)
+    release.add_argument("--json", action="store_true", help="print verification results as JSON")
     upload = sub.add_parser("upload-youtube", help="upload the approved walkthrough privately")
     upload.add_argument("job_dir", type=Path)
     upload.add_argument("--token-file", type=Path, required=True)
@@ -382,6 +386,14 @@ def main(argv: list[str] | None = None) -> int:
                     print(_status_json(job))
                 else:
                     _print_status(job)
+            elif args.command == "verify-release":
+                details = verify_release(job)
+                if args.json:
+                    print(json.dumps(details, indent=2))
+                else:
+                    print(f"release verified: {details['file_count']} files")
+                    print(f"archive: {details['archive']}")
+                    print(f"SHA-256: {details['sha256']}")
             elif args.command == "upload-youtube":
                 print(f"private YouTube video: {upload_youtube(job, args.token_file)}")
             elif args.command == "approve":
