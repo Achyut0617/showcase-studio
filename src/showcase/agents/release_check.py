@@ -1,6 +1,8 @@
 """Read-only helpers for comparing a release with the reviewed files."""
 
+import stat
 import zipfile
+from hashlib import sha256
 from pathlib import Path
 
 from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, artifact_details
@@ -37,3 +39,26 @@ def checked_members(bundle: zipfile.ZipFile, expected: dict) -> list[zipfile.Zip
             detail.append("unexpected " + ", ".join(repr(name) for name in sorted(unexpected)))
         raise ValueError("Release inventory differs: " + "; ".join(detail))
     return entries
+
+
+
+def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dict) -> None:
+    """Read exactly the approved number of bytes and check the stored digest."""
+    name = entry.filename
+    file_type = stat.S_IFMT(entry.external_attr >> 16)
+    if entry.is_dir() or file_type not in (0, stat.S_IFREG):
+        raise ValueError(f"Release member is not a regular file: {name}")
+    if entry.flag_bits & 1:
+        raise ValueError(f"Release member is encrypted: {name}")
+    if entry.file_size != expected["bytes"]:
+        raise ValueError(f"Release member size changed: {name}")
+    digest = sha256()
+    count = 0
+    with bundle.open(entry) as stream:
+        while chunk := stream.read(1024 * 1024):
+            count += len(chunk)
+            if count > expected["bytes"]:
+                raise ValueError(f"Release member size changed: {name}")
+            digest.update(chunk)
+    if count != expected["bytes"] or digest.hexdigest() != expected["sha256"]:
+        raise ValueError(f"Release member checksum changed: {name}")

@@ -1,4 +1,6 @@
+import stat
 import zipfile
+from hashlib import sha256
 
 import pytest
 
@@ -49,3 +51,31 @@ def test_archive_members_must_match_exactly(tmp_path, names, message):
                 bundle.writestr(name, b"test")
         with pytest.raises(ValueError, match=message):
             checked_members(bundle, {"a": {}})
+
+
+
+@pytest.mark.parametrize("content, message", [(b"wrong", "checksum"), (b"x", "size")])
+def test_verify_member_detects_changes(tmp_path, content, message):
+    from showcase.agents.release_check import verify_member
+
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("a", content)
+    with zipfile.ZipFile(path) as bundle:
+        with pytest.raises(ValueError, match=message):
+            verify_member(bundle, bundle.getinfo("a"),
+                          {"bytes": 5, "sha256": sha256(b"right").hexdigest()})
+
+
+def test_verify_member_rejects_symlink(tmp_path):
+    from showcase.agents.release_check import verify_member
+
+    path = tmp_path / "release.zip"
+    info = zipfile.ZipInfo("a")
+    info.create_system = 3
+    info.external_attr = (stat.S_IFLNK | 0o777) << 16
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr(info, b"file")
+    with zipfile.ZipFile(path) as bundle:
+        with pytest.raises(ValueError, match="not a regular file"):
+            verify_member(bundle, bundle.getinfo("a"), {})
