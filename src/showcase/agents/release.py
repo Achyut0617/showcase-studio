@@ -68,9 +68,7 @@ def upload_youtube(job: Job, token_file: Path) -> str:
     from showcase.agents.youtube import UploadUnconfirmed, upload_private
     from showcase.core.stages import read_approval
 
-    if job.status_of("publish") != "done" or read_approval(job) is None:
-        raise ValueError("Approve the reviewed preview and resume to package it before upload")
-    checked_review(job)
+    verify_release(job)
     folder = preview_folder(job)
     movie = folder / "showcase.mp4"
     review = inspect_preview(folder)

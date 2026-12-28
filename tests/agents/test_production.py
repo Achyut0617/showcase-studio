@@ -277,3 +277,19 @@ def test_verify_release_command_reports_checksum_and_errors(reviewed, capsys):
     assert main(["verify-release", str(reviewed.path), "--json"]) == 2
     out = capsys.readouterr()
     assert "release archive" in out.err and not out.out
+
+
+
+def test_corrupt_package_blocks_upload_before_auth(reviewed, monkeypatch, capsys):
+    from showcase.agents import youtube
+    from showcase.agents.release import release_path
+
+    approve(reviewed)
+    assert run_job(reviewed, default_stages()) == "done"
+    release_path(reviewed).write_bytes(b"not a release")
+    upload = Mock()
+    monkeypatch.setattr(youtube, "upload_private", upload)
+    assert main(["upload-youtube", str(reviewed.path), "--token-file", "unused"]) == 2
+    assert "release archive" in capsys.readouterr().err
+    upload.assert_not_called()
+    assert not list(reviewed.publish_dir().glob("youtube-*.json"))
