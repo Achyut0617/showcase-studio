@@ -1,3 +1,4 @@
+import zipfile
 
 import pytest
 
@@ -27,3 +28,24 @@ def test_release_inventory_excludes_non_review_files(job):
     inventory = release_inventory(job)
     assert set(inventory) == {*RELEASE_FILES, *(f"highlight/{name}" for name in RELEASE_FILES)}
     assert inventory["highlight/showcase.mp4"] == artifact_details(highlight / "showcase.mp4")
+
+
+
+@pytest.mark.parametrize("names, message", [
+    (["a", "a"], "duplicate"),
+    ([], "missing a"),
+    (["a", "../secret"], "unexpected"),
+    (["a", "extra/"], "unexpected"),
+])
+def test_archive_members_must_match_exactly(tmp_path, names, message):
+    from showcase.agents.release_check import checked_members
+
+    with zipfile.ZipFile(tmp_path / "release.zip", "w") as bundle:
+        for name in names:
+            if names.count(name) > 1 and name in bundle.namelist():
+                with pytest.warns(UserWarning, match="Duplicate"):
+                    bundle.writestr(name, b"test")
+            else:
+                bundle.writestr(name, b"test")
+        with pytest.raises(ValueError, match=message):
+            checked_members(bundle, {"a": {}})
