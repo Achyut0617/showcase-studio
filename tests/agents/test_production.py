@@ -215,3 +215,29 @@ def test_packaging_validates_archive_before_replacing_existing_release(reviewed,
     with pytest.raises(ValueError, match="archive corruption"):
         release.package(reviewed)
     assert first.read_bytes() == before
+
+
+
+def test_direct_package_cannot_bypass_approval(reviewed):
+    from showcase.agents.release import package
+
+    with pytest.raises(ValueError, match="Approve"):
+        package(reviewed)
+    assert not list(reviewed.publish_dir().glob("*.zip"))
+
+
+def test_package_refuses_withdrawn_approval(reviewed, monkeypatch):
+    from showcase.agents import release
+
+    approve(reviewed)
+    original = release.verify_archive
+
+    def withdraw(*args):
+        result = original(*args)
+        (reviewed.publish_dir() / "approval.json").unlink()
+        return result
+
+    monkeypatch.setattr(release, "verify_archive", withdraw)
+    with pytest.raises(ValueError, match="approval changed"):
+        release.package(reviewed)
+    assert not list(reviewed.publish_dir().glob("*.zip"))

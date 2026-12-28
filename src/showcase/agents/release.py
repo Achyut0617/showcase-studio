@@ -15,7 +15,12 @@ from showcase.core.job import Job
 
 def package(job: Job) -> Path:
     """Keep raw recordings, logs, credentials and job files out of the release."""
-    digest = checked_review(job)
+    from showcase.core.stages import read_approval
+
+    approval = read_approval(job)
+    if approval is None:
+        raise ValueError("Approve the reviewed preview before packaging")
+    digest = approval["review_digest"]
     expected = release_inventory(job)
     publish = job.publish_dir()
     target = publish / f"{job.preview}.zip"
@@ -25,8 +30,8 @@ def package(job: Job) -> Path:
             for name in expected:
                 bundle.write(preview_folder(job) / name, name)
         verify_archive(archive, expected)
-        if checked_review(job) != digest:
-            raise ValueError("Review changed during packaging")
+        if checked_review(job) != digest or read_approval(job) != approval:
+            raise ValueError("Review or approval changed during packaging")
         archive.replace(target)
     return target
 
