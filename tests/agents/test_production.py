@@ -196,6 +196,21 @@ def test_real_narrated_walkthrough_and_highlight(job):
     archive, = job.publish_dir().glob("*.zip")
     with zipfile.ZipFile(archive) as release:
         assert "highlight/showcase.mp4" in release.namelist()
+    from showcase.agents.release import verify_release
+
+    verified = verify_release(job)
+    assert verified["has_highlight"] and verified["file_count"] == 10
+    # A ZIP can be readable but still contain unreviewed bytes.
+    tampered = archive.with_suffix(".new")
+    with zipfile.ZipFile(archive) as original, zipfile.ZipFile(tampered, "w") as changed:
+        for name in original.namelist():
+            content = original.read(name)
+            if name == "highlight/showcase.srt":
+                content = bytes([content[0] ^ 1]) + content[1:]
+            changed.writestr(name, content)
+    tampered.replace(archive)
+    with pytest.raises(ValueError, match="checksum changed: highlight/showcase.srt"):
+        verify_release(job)
     (short / "showcase.srt").write_text("changed")
     assert read_approval(job) is None
 
