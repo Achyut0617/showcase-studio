@@ -21,7 +21,7 @@ from showcase.agents.preview_review import inspect_preview
 from showcase.agents.production import editions
 from showcase.agents.record.check import clip_problems
 from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
-from showcase.agents.release import upload_youtube, verify_release
+from showcase.agents.release import release_path, upload_youtube, verify_release
 from showcase.agents.review_page import write_review_page
 from showcase.agents.runner.stage import RUN_REPORT
 from showcase.core.doctor import report as doctor_report
@@ -56,8 +56,12 @@ def _print_status(job: Job, final: str | None = None) -> None:
     if job.preview and job.status_of("review") == "done":
         for folder in editions(job):
             print(f"review: {folder / 'review.html'}")
-        if job.status_of("publish") == "done":
-            print(f"local release: {job.path / 'publish' / (job.preview + '.zip')}")
+        release = _release_status(job)
+        if release:
+            if release["present"]:
+                print(f"local release: {release['path']} (not checked; use verify-release)")
+            else:
+                print("local release missing or invalid; reset from publish and reapprove")
     print(f"approval: {_approval_line(job)}")
     upcoming = job.next_stage(STAGE_ORDER)
     print(f"total: {job.total_seconds():.1f}s  next stage: {upcoming or '(none - all done)'}")
@@ -92,10 +96,23 @@ def _status_json(job: Job) -> str:
             "approval": approval,
             "voice": job.voice,
             "preview": job.preview,
+            "release": _release_status(job),
             "run": _run_summary(job),
         },
         indent=2,
     )
+
+
+
+def _release_status(job: Job) -> dict | None:
+    """Report presence cheaply; only verify-release performs an archive scan."""
+    if job.status_of("publish") != "done":
+        return None
+    try:
+        path = release_path(job)
+        return {"path": str(path), "present": path.is_file() and not path.is_symlink()}
+    except (ValueError, OSError):
+        return {"path": None, "present": False}
 
 
 def _progress(job: Job) -> dict:

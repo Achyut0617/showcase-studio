@@ -293,3 +293,18 @@ def test_corrupt_package_blocks_upload_before_auth(reviewed, monkeypatch, capsys
     assert "release archive" in capsys.readouterr().err
     upload.assert_not_called()
     assert not list(reviewed.publish_dir().glob("youtube-*.json"))
+
+
+
+def test_status_distinguishes_packaged_and_missing_release(reviewed, capsys):
+    from showcase.agents.release import release_path
+
+    approve(reviewed)
+    assert run_job(reviewed, default_stages()) == "done"
+    assert main(["status", str(reviewed.path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["release"]["present"] is True
+    release_path(reviewed).unlink()
+    assert main(["status", str(reviewed.path)]) == 0
+    assert "local release missing" in capsys.readouterr().out
+    assert main(["status", str(reviewed.path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["release"]["present"] is False
