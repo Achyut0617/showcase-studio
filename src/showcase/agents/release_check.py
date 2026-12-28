@@ -28,6 +28,8 @@ def release_inventory(job: Job) -> dict[str, dict]:
 def checked_members(bundle: zipfile.ZipFile, expected: dict) -> list[zipfile.ZipInfo]:
     """Reject ambiguous or unexpected paths; no extraction is ever performed."""
     entries = bundle.infolist()
+    if any(entry.orig_filename != entry.filename for entry in entries):
+        raise ValueError("Release contains an ambiguous member name")
     names = [entry.filename for entry in entries]
     if len(names) != len(set(names)):
         raise ValueError("Release contains duplicate member names")
@@ -52,6 +54,8 @@ def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dic
         raise ValueError(f"Release member is not a regular file: {name}")
     if entry.flag_bits & 1:
         raise ValueError(f"Release member is encrypted: {name}")
+    if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise ValueError(f"Unsupported release compression: {name}")
     if entry.file_size != expected["bytes"]:
         raise ValueError(f"Release member size changed: {name}")
     digest = sha256()

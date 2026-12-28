@@ -127,3 +127,15 @@ def test_verify_archive_detects_replacement_while_reading(job, tmp_path, monkeyp
     monkeypatch.setattr(release_check, "file_digest", replace_during_hash)
     with pytest.raises(ValueError, match="changed during verification"):
         release_check.verify_archive(path, expected)
+
+
+
+def test_rejects_unsupported_compression(tmp_path):
+    from showcase.agents.release_check import verify_member
+
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_BZIP2) as bundle:
+        bundle.writestr("a", b"test")
+    with zipfile.ZipFile(path) as bundle:
+        with pytest.raises(ValueError, match="Unsupported release compression"):
+            verify_member(bundle, bundle.getinfo("a"), {})
