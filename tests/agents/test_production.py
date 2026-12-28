@@ -198,3 +198,20 @@ def test_real_narrated_walkthrough_and_highlight(job):
         assert "highlight/showcase.mp4" in release.namelist()
     (short / "showcase.srt").write_text("changed")
     assert read_approval(job) is None
+
+
+
+def test_packaging_validates_archive_before_replacing_existing_release(reviewed, monkeypatch):
+    from showcase.agents import release
+
+    approve(reviewed)
+    first = release.package(reviewed)
+    before = first.read_bytes()
+
+    def reject(*args):
+        raise ValueError("injected archive corruption")
+
+    monkeypatch.setattr(release, "verify_archive", reject)
+    with pytest.raises(ValueError, match="archive corruption"):
+        release.package(reviewed)
+    assert first.read_bytes() == before

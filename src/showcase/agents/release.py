@@ -6,24 +6,25 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, artifact_details
+from showcase.agents.preview_bundle import artifact_details
 from showcase.agents.preview_review import inspect_preview
-from showcase.agents.production import checked_review, editions, preview_folder
+from showcase.agents.production import checked_review, preview_folder
+from showcase.agents.release_check import release_inventory, verify_archive
 from showcase.core.job import Job
 
 
 def package(job: Job) -> Path:
     """Keep raw recordings, logs, credentials and job files out of the release."""
     digest = checked_review(job)
+    expected = release_inventory(job)
     publish = job.publish_dir()
     target = publish / f"{job.preview}.zip"
     with tempfile.TemporaryDirectory(dir=publish) as tmp:
         archive = Path(tmp) / "release.zip"
         with zipfile.ZipFile(archive, "w") as bundle:
-            for folder in editions(job):
-                for name in (*PREVIEW_ARTIFACTS, "review.json", "review.html"):
-                    file = folder / name
-                    bundle.write(file, file.relative_to(preview_folder(job)))
+            for name in expected:
+                bundle.write(preview_folder(job) / name, name)
+        verify_archive(archive, expected)
         if checked_review(job) != digest:
             raise ValueError("Review changed during packaging")
         archive.replace(target)
