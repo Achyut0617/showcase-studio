@@ -49,6 +49,7 @@ command. Supply the path to the generated authorized-user file.
 ```bash
 showcase approve JOB --by "Your Name"
 showcase resume JOB
+showcase verify-release JOB
 showcase upload-youtube JOB --token-file "/path/to/private/token.json"
 ```
 

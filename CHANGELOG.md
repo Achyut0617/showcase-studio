@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Release integrity
+- Verify local packages with `showcase verify-release JOB` (or `--json`).
+- Require approval and validate ZIP contents before replacing a package or uploading.
+- Detect missing, unexpected, duplicate or edited release members without extracting them.
+
 ### Short walkthroughs
 - Try the [Caption Clock pilot](docs/caption-clock.md) with known output and five checks.
 - Use structured Ollama briefs and retry malformed workflow explanations.

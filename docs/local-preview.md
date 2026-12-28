@@ -41,6 +41,8 @@ entirely of shots over 60 seconds has no eligible highlight.
 ```bash
 showcase approve JOB --by "Your Name"
 showcase resume JOB
+showcase verify-release JOB
+showcase verify-release JOB --json
 ```
 
 Approval binds the project and preview to both reports, pages and their media
@@ -48,6 +50,19 @@ checksums. It is a local record and does not verify reviewer identity. Changes
 to reviewed media block packaging and upload. The [optional private YouTube
 command](youtube.md) requires an approved, packaged job and a channel token.
 Approval and resume alone keep everything local.
+
+Before handing a ZIP to someone, run `showcase verify-release JOB` on the
+original job. It checks the current approval, validates the ZIP against all
+reviewed main/highlight files (including reports and review pages), rejects
+extra, duplicate or altered members, and prints the archive SHA-256. It reads
+the ZIP without extracting it. JSON output includes archive size, file count,
+highlight availability and the review digest. This is an integrity check,
+not authentication or an independent content review.
+
+If the ZIP is missing or damaged but the preview is unchanged, run
+`showcase reset JOB --from publish`, approve again after inspecting the
+preview, resume, and verify the new package. Upload also requires a valid
+packaged release. Old ZIPs are not silently accepted after approval is withdrawn.
 
 ## Change the script or resume a job
 
