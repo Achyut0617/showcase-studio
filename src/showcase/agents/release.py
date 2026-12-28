@@ -23,7 +23,7 @@ def package(job: Job) -> Path:
     digest = approval["review_digest"]
     expected = release_inventory(job)
     publish = job.publish_dir()
-    target = publish / f"{job.preview}.zip"
+    target = release_path(job)
     with tempfile.TemporaryDirectory(dir=publish) as tmp:
         archive = Path(tmp) / "release.zip"
         with zipfile.ZipFile(archive, "w") as bundle:
@@ -34,6 +34,34 @@ def package(job: Job) -> Path:
             raise ValueError("Review or approval changed during packaging")
         archive.replace(target)
     return target
+
+
+
+def release_path(job: Job) -> Path:
+    """Locate the current pipeline ZIP, not an arbitrary path from job metadata."""
+    folder = preview_folder(job)
+    return job.publish_dir() / f"{folder.name}.zip"
+
+
+def verify_release(job: Job) -> dict:
+    """Validate the packaged release against the currently approved preview."""
+    from showcase.core.stages import read_approval
+
+    approval = read_approval(job)
+    if job.status_of("publish") != "done" or approval is None:
+        raise ValueError("Approve the reviewed preview and resume to package it first")
+    path = release_path(job)
+    expected = release_inventory(job)
+    details = verify_archive(path, expected)
+    if read_approval(job) != approval:
+        raise ValueError("Review or approval changed during release verification")
+    return {
+        "archive": str(path),
+        **details,
+        "file_count": len(expected),
+        "has_highlight": any(name.startswith("highlight/") for name in expected),
+        "review_digest": approval["review_digest"],
+    }
 
 
 def upload_youtube(job: Job, token_file: Path) -> str:

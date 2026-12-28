@@ -241,3 +241,21 @@ def test_package_refuses_withdrawn_approval(reviewed, monkeypatch):
     with pytest.raises(ValueError, match="approval changed"):
         release.package(reviewed)
     assert not list(reviewed.publish_dir().glob("*.zip"))
+
+
+
+def test_verify_release_is_read_only_and_binds_to_review(reviewed):
+    from showcase.agents.release import release_path, verify_release
+
+    approve(reviewed)
+    assert run_job(reviewed, default_stages()) == "done"
+    path = release_path(reviewed)
+    before = path.read_bytes()
+    result = verify_release(reviewed)
+    assert result["file_count"] == 5 and result["has_highlight"] is False
+    assert result["review_digest"] == checked_review(reviewed)
+    assert result["bytes"] == len(before)
+    assert path.read_bytes() == before
+    (reviewed.publish_dir() / "approval.json").unlink()
+    with pytest.raises(ValueError, match="Approve"):
+        verify_release(reviewed)
