@@ -1,8 +1,10 @@
 """Read-only helpers for comparing a release with the reviewed files."""
 
+import os
 import stat
 import zipfile
-from hashlib import sha256
+import zlib
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, artifact_details
@@ -70,9 +72,19 @@ def verify_archive(path: Path, expected: dict) -> dict:
     if path.is_symlink() or not path.is_file():
         raise ValueError("Release archive missing or not a regular file")
     try:
-        with zipfile.ZipFile(path) as bundle:
-            for entry in checked_members(bundle, expected):
-                verify_member(bundle, entry, expected[entry.filename])
-        return artifact_details(path)
-    except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as exc:
+        with path.open("rb") as stream:
+            before = os.fstat(stream.fileno())
+            with zipfile.ZipFile(stream) as bundle:
+                for entry in checked_members(bundle, expected):
+                    verify_member(bundle, entry, expected[entry.filename])
+            stream.seek(0)
+            digest = file_digest(stream, "sha256").hexdigest()
+            after = path.stat()
+            if (before.st_size, before.st_mtime_ns, before.st_ino, before.st_dev) != (
+                after.st_size, after.st_mtime_ns, after.st_ino, after.st_dev,
+            ):
+                raise ValueError("Release archive changed during verification")
+            return {"bytes": before.st_size, "sha256": digest}
+    except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError,
+            zlib.error) as exc:
         raise ValueError(f"Could not read release archive: {exc}") from exc

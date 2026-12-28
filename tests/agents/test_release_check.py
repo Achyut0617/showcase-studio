@@ -103,3 +103,27 @@ def test_invalid_archive_error_is_actionable(tmp_path, exists):
         path.write_bytes(b"not a zip")
     with pytest.raises(ValueError, match="release archive|Release archive"):
         verify_archive(path, {})
+
+
+
+def test_verify_archive_detects_replacement_while_reading(job, tmp_path, monkeypatch):
+    from showcase.agents import release_check
+
+    job, folder = job
+    expected = release_inventory(job)
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        for name in expected:
+            bundle.write(folder / name, name)
+    original = release_check.file_digest
+
+    def replace_during_hash(stream, algorithm):
+        result = original(stream, algorithm)
+        replacement = tmp_path / "other.zip"
+        replacement.write_bytes(b"changed")
+        replacement.replace(path)
+        return result
+
+    monkeypatch.setattr(release_check, "file_digest", replace_during_hash)
+    with pytest.raises(ValueError, match="changed during verification"):
+        release_check.verify_archive(path, expected)
