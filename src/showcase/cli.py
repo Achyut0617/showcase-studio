@@ -1,6 +1,6 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
 | export | verify-preview | inspect-preview | review-preview | verify-release
-| upload-youtube | voice."""
+| verify-package | upload-youtube | voice."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStag
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.export import export_video, preflight_preview
+from showcase.agents.portable_release import verify_package
 from showcase.agents.preview_bundle import verify_preview
 from showcase.agents.preview_review import inspect_preview
 from showcase.agents.production import editions
@@ -325,6 +326,10 @@ def _parser() -> argparse.ArgumentParser:
     release = sub.add_parser("verify-release", help="validate the approved local ZIP")
     release.add_argument("job_dir", type=Path)
     release.add_argument("--json", action="store_true", help="print verification results as JSON")
+    package = sub.add_parser("verify-package", help="check a shared ZIP without its original job")
+    package.add_argument("archive", type=Path)
+    package.add_argument("--sha256", help="expected SHA-256 received separately from the sender")
+    package.add_argument("--json", action="store_true", help="print package results as JSON")
     upload = sub.add_parser("upload-youtube", help="upload the approved walkthrough privately")
     upload.add_argument("job_dir", type=Path)
     upload.add_argument("--token-file", type=Path, required=True)
@@ -374,6 +379,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if healthy else 1
         elif args.command == "voice":
             return voice.run(args)
+        elif args.command == "verify-package":
+            details = verify_package(args.archive, expected_sha256=args.sha256)
+            if args.json:
+                print(json.dumps(details, indent=2))
+            else:
+                print("package internally consistent (original job approval not checked)")
+                print(f"SHA-256: {details['sha256']}")
+                if details["expected_sha256_matched"]:
+                    print("matches supplied SHA-256")
+                for name, edition in details["editions"].items():
+                    print(f"  {name}: {edition['duration_ms'] / 1000:.2f}s, "
+                          f"{edition['shot_count']} shots "
+                          f"({edition['simulated_shot_count']} simulated)")
         elif args.command == "verify-preview":
             details = verify_preview(args.preview_dir)
             print(f"preview verified: {len(details)} files in {args.preview_dir}")

@@ -182,3 +182,21 @@ def test_verify_package_distinguishes_consistency_from_hash_match(tmp_path):
         verify_package(archive, expected_sha256="0" * 64)
     with pytest.raises(ValueError, match="64-character"):
         verify_package(archive, expected_sha256="short")
+
+
+
+def test_verify_package_cli_does_not_need_original_job(tmp_path, capsys):
+    from showcase.cli import main
+
+    archive = tmp_path / "portable.zip"
+    write_zip(archive, edition_entries(simulated=True))
+    assert main(["verify-package", str(archive)]) == 0
+    assert "original job approval not checked" in capsys.readouterr().out
+    assert main(["verify-package", str(archive), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["editions"]["main"]["simulated_shot_count"] == 1
+    assert main(["verify-package", str(archive), "--sha256", result["sha256"]]) == 0
+    assert "matches supplied SHA-256" in capsys.readouterr().out
+    assert main(["verify-package", str(archive), "--sha256", "0" * 64, "--json"]) == 2
+    out = capsys.readouterr()
+    assert "does not match" in out.err and not out.out
