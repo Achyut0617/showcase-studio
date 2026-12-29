@@ -94,3 +94,19 @@ def test_read_edition_validates_counts_and_inventory(tmp_path):
     with zipfile.ZipFile(archive) as bundle:
         with pytest.raises(ValueError, match="summary disagrees"):
             read_edition(bundle, "")
+
+
+
+def test_verify_edition_checks_media_even_when_zip_crc_is_valid(tmp_path):
+    from showcase.agents.portable_release import verify_edition
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        assert verify_edition(bundle, "")["shot_count"] == 1
+    entries["showcase.mp4"] = b"fake media"
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        with pytest.raises(ValueError, match="checksum changed: showcase.mp4"):
+            verify_edition(bundle, "")

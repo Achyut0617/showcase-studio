@@ -4,7 +4,12 @@ import zipfile
 
 from showcase.agents.preview_bundle import parse_review, validated_inventory
 from showcase.agents.preview_review import summarize_review
-from showcase.agents.release_check import RELEASE_FILES, check_member, checked_members
+from showcase.agents.release_check import (
+    RELEASE_FILES,
+    check_member,
+    checked_members,
+    verify_member,
+)
 
 
 def package_editions(bundle: zipfile.ZipFile) -> tuple[str, ...]:
@@ -46,3 +51,12 @@ def read_edition(bundle: zipfile.ZipFile, prefix: str) -> tuple[dict, dict]:
         return summarize_review(report), validated_inventory(report)
     except (ValueError, RecursionError) as exc:
         raise ValueError(f"Invalid {name}: {exc}") from exc
+
+
+
+def verify_edition(bundle: zipfile.ZipFile, prefix: str) -> dict:
+    """Verify media bytes against the edition's own manifest."""
+    review, inventory = read_edition(bundle, prefix)
+    for name, expected in inventory.items():
+        verify_member(bundle, bundle.getinfo(prefix + name), expected)
+    return review
