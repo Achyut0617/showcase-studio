@@ -129,3 +129,16 @@ def test_verify_edition_rejects_captions_even_with_updated_manifest(tmp_path):
     with zipfile.ZipFile(archive) as bundle:
         with pytest.raises(ValueError, match="Captions disagree"):
             verify_edition(bundle, "")
+
+
+
+def test_verify_edition_refuses_modified_review_page(tmp_path):
+    from showcase.agents.portable_release import verify_edition
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    entries["review.html"] += b"<script>alert(1)</script>"
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        with pytest.raises(ValueError, match="Review page differs"):
+            verify_edition(bundle, "")

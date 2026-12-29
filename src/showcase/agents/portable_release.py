@@ -11,6 +11,7 @@ from showcase.agents.release_check import (
     checked_members,
     verify_member,
 )
+from showcase.agents.review_page import render_review
 
 
 def package_editions(bundle: zipfile.ZipFile) -> tuple[str, ...]:
@@ -65,4 +66,7 @@ def verify_edition(bundle: zipfile.ZipFile, prefix: str) -> dict:
         actual = read_text_member(bundle, name).replace("\r\n", "\n")
         if actual != captions(review["shots"], web=ext == "vtt"):
             raise ValueError(f"Captions disagree with reviewed shots: {name}")
+    page = prefix + "review.html"
+    if read_text_member(bundle, page).replace("\r\n", "\n") != render_review(review):
+        raise ValueError(f"Review page differs from generated template: {page}")
     return review
