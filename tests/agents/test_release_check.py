@@ -139,3 +139,13 @@ def test_rejects_unsupported_compression(tmp_path):
     with zipfile.ZipFile(path) as bundle:
         with pytest.raises(ValueError, match="Unsupported release compression"):
             verify_member(bundle, bundle.getinfo("a"), {})
+
+
+
+def test_check_member_refuses_encrypted_metadata():
+    from showcase.agents.release_check import check_member
+
+    entry = zipfile.ZipInfo("review.json")
+    entry.flag_bits = 1
+    with pytest.raises(ValueError, match="encrypted"):
+        check_member(entry)

@@ -46,8 +46,8 @@ def checked_members(bundle: zipfile.ZipFile, expected: dict) -> list[zipfile.Zip
 
 
 
-def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dict) -> None:
-    """Read exactly the approved number of bytes and check the stored digest."""
+def check_member(entry: zipfile.ZipInfo) -> None:
+    """Allow only regular, unencrypted files using supported compression."""
     name = entry.filename
     file_type = stat.S_IFMT(entry.external_attr >> 16)
     if entry.is_dir() or file_type not in (0, stat.S_IFREG):
@@ -56,6 +56,12 @@ def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dic
         raise ValueError(f"Release member is encrypted: {name}")
     if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         raise ValueError(f"Unsupported release compression: {name}")
+
+
+def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dict) -> None:
+    """Read exactly the approved number of bytes and check the stored digest."""
+    check_member(entry)
+    name = entry.filename
     if entry.file_size != expected["bytes"]:
         raise ValueError(f"Release member size changed: {name}")
     digest = sha256()
