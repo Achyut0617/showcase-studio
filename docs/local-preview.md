@@ -59,6 +59,32 @@ the ZIP without extracting it. JSON output includes archive size, file count,
 highlight availability and the review digest. This is an integrity check,
 not authentication or an independent content review.
 
+### Check a release you received
+
+Recipients do not need your source repository, job directory, model account,
+FFmpeg or voice samples. With Showcase Studio installed, run:
+
+```bash
+showcase verify-package path/to/preview.zip
+showcase verify-package path/to/preview.zip --json
+showcase verify-package path/to/preview.zip --sha256 EXPECTED_DIGEST
+```
+
+This reads the ZIP in place. It checks that the main edition and any highlight
+contain exactly the expected files; that media hash and size match the embedded
+reports; that captions and the HTML review match the generated timeline and
+installed page template; and that highlights are ordered whole shots under
+the duration limit. It rejects unsafe archive members without extracting them.
+Text metadata is limited to 8 MiB per member. Use the matching Studio version
+if a package was generated using an older review template.
+
+Without a separately supplied trustworthy SHA-256, this is a consistency check,
+not proof that the sender approved the ZIP. Even matching that digest does not
+authenticate the sender or certify the content. It does not decode the video.
+Send the SHA-256 printed by `showcase verify-release JOB` separately through
+an already trusted channel. Do not open an untrusted ZIP or its HTML just because
+it contains a review report.
+
 If the ZIP is missing or damaged but the preview is unchanged, run
 `showcase reset JOB --from publish`, approve again after inspecting the
 preview, resume, and verify the new package. Upload also requires a valid

@@ -66,6 +66,12 @@ jobs/<project>-<YYYYMMDD-HHMMSS>/
   job.json  input/  clips/  narration/  video/  docs/  publish/  logs/
 ```
 
+## Shared releases
+
+Run `showcase verify-package RELEASE.zip` to check a received release without the
+original job. Use `--sha256` with a separately supplied digest for comparison.
+See [the local preview guide](docs/local-preview.md).
+
 ## Quick start
 
 For a small local trial, run `showcase run examples/caption-clock --until write_script`.

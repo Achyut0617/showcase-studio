@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Release integrity
+- Let recipients check shared ZIPs without the original job via `verify-package`.
+- Validate captions, review pages and whole-shot highlights against embedded reports;
+  optionally compare an independently supplied archive SHA-256.
 - Verify local packages with `showcase verify-release JOB` (or `--json`).
 - Require approval and validate ZIP contents before replacing a package or uploading.
 - Detect missing, unexpected, duplicate or edited release members without extracting them.
