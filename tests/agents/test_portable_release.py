@@ -142,3 +142,24 @@ def test_verify_edition_refuses_modified_review_page(tmp_path):
     with zipfile.ZipFile(archive) as bundle:
         with pytest.raises(ValueError, match="Review page differs"):
             verify_edition(bundle, "")
+
+
+
+def test_highlight_must_reuse_main_shots_in_order():
+    from showcase.agents.portable_release import check_highlight
+
+    def shot(text):
+        return {"chapter": "Intro", "kind": "title", "text": text,
+                "seconds": 30, "simulated": False}
+
+    main = {"duration_ms": 90000, "voice": "silent", "shot_count": 3,
+            "shots": [shot("a"), shot("b"), shot("c")]}
+    highlight = {"duration_ms": 60000, "voice": "silent", "shot_count": 2,
+                 "shots": [shot("a"), shot("c")]}
+    check_highlight(main, highlight)
+    with pytest.raises(ValueError, match="ordered subset"):
+        check_highlight(main, {**highlight, "shots": [shot("c"), shot("a")]})
+    with pytest.raises(ValueError, match="duration"):
+        check_highlight(main, {**highlight, "duration_ms": 60001})
+    with pytest.raises(ValueError, match="voice"):
+        check_highlight(main, {**highlight, "voice": "espeak-ng"})

@@ -70,3 +70,18 @@ def verify_edition(bundle: zipfile.ZipFile, prefix: str) -> dict:
     if read_text_member(bundle, page).replace("\r\n", "\n") != render_review(review):
         raise ValueError(f"Review page differs from generated template: {page}")
     return review
+
+
+
+def check_highlight(main: dict, highlight: dict) -> None:
+    """A highlight must contain whole original shots in order, at most one minute."""
+    if (highlight["duration_ms"] > 60000
+            or highlight["voice"] != main["voice"]
+            or highlight["shot_count"] >= main["shot_count"]):
+        raise ValueError("Highlight duration, voice or shot count disagrees with main edition")
+    keys = ("chapter", "kind", "text", "seconds", "simulated")
+    originals = iter(tuple(shot[key] for key in keys) for shot in main["shots"])
+    for shot in highlight["shots"]:
+        candidate = tuple(shot[key] for key in keys)
+        if not any(original == candidate for original in originals):
+            raise ValueError("Highlight shots are not an ordered subset of the main edition")
