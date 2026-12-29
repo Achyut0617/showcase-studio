@@ -97,3 +97,12 @@ def test_verify_rejects_boolean_schema_version(tmp_path):
     path.write_text('{"schema_version": true}')
     with pytest.raises(ValueError, match="unsupported"):
         verify_preview(tmp_path)
+
+
+
+def test_parse_review_accepts_text_without_a_job():
+    from showcase.agents.preview_bundle import parse_review
+
+    assert parse_review('{"schema_version": 1}') == {"schema_version": 1}
+    with pytest.raises(ValueError, match="Duplicate"):
+        parse_review('{"schema_version": 1, "schema_version": 1}')

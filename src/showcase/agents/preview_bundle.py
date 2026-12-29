@@ -33,19 +33,24 @@ def _unique_keys(pairs: list[tuple]) -> dict:
     return result
 
 
+def parse_review(raw: str) -> dict:
+    """Decode a versioned report from any text source."""
+    report = json.loads(raw, object_pairs_hook=_unique_keys)
+    if (not isinstance(report, dict) or type(report.get("schema_version")) is not int
+            or report["schema_version"] != PREVIEW_SCHEMA_VERSION):
+        raise ValueError("Preview format is unsupported; export the job again")
+    return report
+
+
 def load_review(folder: Path) -> dict:
     """Read the versioned report without following symlinks."""
     path = folder / "review.json"
     try:
         if path.is_symlink() or not path.is_file():
             raise OSError("Expected a regular review.json file")
-        report = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
+        return parse_review(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not read preview review.json: {exc}") from exc
-    if (not isinstance(report, dict) or type(report.get("schema_version")) is not int
-            or report["schema_version"] != PREVIEW_SCHEMA_VERSION):
-        raise ValueError("Preview format is unsupported; export the job again")
-    return report
 
 
 def verify_preview(folder: Path) -> dict:
