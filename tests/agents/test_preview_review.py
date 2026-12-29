@@ -175,3 +175,11 @@ def test_review_command_does_not_write_when_bundle_invalid(preview, capsys):
     assert main(["review-preview", str(folder)]) == 2
     assert "showcase.mp4" in capsys.readouterr().err
     assert not (folder / "review.html").exists()
+
+
+
+def test_summarize_review_matches_verified_file_report(preview):
+    from showcase.agents.preview_review import inspect_preview, summarize_review
+
+    folder, report = preview
+    assert summarize_review(report) == inspect_preview(folder)

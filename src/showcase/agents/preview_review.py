@@ -65,7 +65,11 @@ def chapters_for(shots: list[dict]) -> list[dict]:
 
 def inspect_preview(folder: Path) -> dict:
     """Return a verified, portable review summary with no source paths."""
-    report = read_preview(folder)
+    return summarize_review(read_preview(folder))
+
+
+def summarize_review(report: dict) -> dict:
+    """Derive the portable summary from a validated report."""
     shots = timed_shots(review_shots(report))
     simulated = sum(shot["simulated"] for shot in shots)
     duration_ms = shots[-1]["end_ms"]
