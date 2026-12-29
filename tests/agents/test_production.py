@@ -200,6 +200,12 @@ def test_real_narrated_walkthrough_and_highlight(job):
 
     verified = verify_release(job)
     assert verified["has_highlight"] and verified["file_count"] == 10
+    from showcase.agents.portable_release import verify_package
+
+    portable = verify_package(archive, expected_sha256=verified["sha256"])
+    assert portable["expected_sha256_matched"]
+    assert portable["editions"]["main"]["duration_ms"] > 60000
+    assert portable["editions"]["highlight"]["duration_ms"] <= 60000
     # A ZIP can be readable but still contain unreviewed bytes.
     tampered = archive.with_suffix(".new")
     with zipfile.ZipFile(archive) as original, zipfile.ZipFile(tampered, "w") as changed:
@@ -211,6 +217,8 @@ def test_real_narrated_walkthrough_and_highlight(job):
     tampered.replace(archive)
     with pytest.raises(ValueError, match="checksum changed: highlight/showcase.srt"):
         verify_release(job)
+    with pytest.raises(ValueError, match="checksum changed: highlight/showcase.srt"):
+        verify_package(archive)
     (short / "showcase.srt").write_text("changed")
     assert read_approval(job) is None
 
