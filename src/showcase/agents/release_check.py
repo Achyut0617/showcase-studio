@@ -4,6 +4,7 @@ import os
 import stat
 import zipfile
 import zlib
+from collections.abc import Callable
 from hashlib import file_digest, sha256
 from pathlib import Path
 
@@ -79,14 +80,23 @@ def verify_member(bundle: zipfile.ZipFile, entry: zipfile.ZipInfo, expected: dic
 
 def verify_archive(path: Path, expected: dict) -> dict:
     """Check a ZIP without extracting, executing or trusting its member paths."""
+    def check(bundle: zipfile.ZipFile) -> None:
+        for entry in checked_members(bundle, expected):
+            verify_member(bundle, entry, expected[entry.filename])
+
+    details, _ = scan_archive(path, check)
+    return details
+
+
+def scan_archive(path: Path, check: Callable[[zipfile.ZipFile], object]) -> tuple[dict, object]:
+    """Run a read-only check and fingerprint the same open ZIP."""
     if path.is_symlink() or not path.is_file():
         raise ValueError("Release archive missing or not a regular file")
     try:
         with path.open("rb") as stream:
             before = os.fstat(stream.fileno())
             with zipfile.ZipFile(stream) as bundle:
-                for entry in checked_members(bundle, expected):
-                    verify_member(bundle, entry, expected[entry.filename])
+                result = check(bundle)
             stream.seek(0)
             digest = file_digest(stream, "sha256").hexdigest()
             after = path.stat()
@@ -94,7 +104,7 @@ def verify_archive(path: Path, expected: dict) -> dict:
                 after.st_size, after.st_mtime_ns, after.st_ino, after.st_dev,
             ):
                 raise ValueError("Release archive changed during verification")
-            return {"bytes": before.st_size, "sha256": digest}
+            return {"bytes": before.st_size, "sha256": digest}, result
     except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError,
             zlib.error) as exc:
         raise ValueError(f"Could not read release archive: {exc}") from exc
