@@ -2,6 +2,8 @@
 
 import zipfile
 
+from showcase.agents.preview_bundle import parse_review, validated_inventory
+from showcase.agents.preview_review import summarize_review
 from showcase.agents.release_check import RELEASE_FILES, check_member, checked_members
 
 
@@ -33,3 +35,14 @@ def read_text_member(bundle: zipfile.ZipFile, name: str) -> str:
         return data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ValueError(f"Invalid UTF-8 release metadata: {name}") from exc
+
+
+
+def read_edition(bundle: zipfile.ZipFile, prefix: str) -> tuple[dict, dict]:
+    """Validate a package edition's embedded report and derive its summary."""
+    name = prefix + "review.json"
+    try:
+        report = parse_review(read_text_member(bundle, name))
+        return summarize_review(report), validated_inventory(report)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(f"Invalid {name}: {exc}") from exc

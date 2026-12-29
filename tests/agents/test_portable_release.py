@@ -1,4 +1,6 @@
+import json
 import zipfile
+from hashlib import sha256
 
 import pytest
 
@@ -48,3 +50,47 @@ def test_read_text_member_is_bounded_and_utf8(tmp_path, monkeypatch):
             portable_release.read_text_member(bundle, "large")
         with pytest.raises(ValueError, match="UTF-8"):
             portable_release.read_text_member(bundle, "binary")
+
+
+
+def edition_entries(*, voice="silent", seconds=3, text="Synthetic demo", simulated=False):
+    from showcase.agents.captions import captions
+    from showcase.agents.preview_review import summarize_review
+    from showcase.agents.review_page import render_review
+
+    rows = [{"chapter": "Intro", "kind": "title", "text": text,
+             "seconds": seconds, "simulated": simulated, "missing": False}]
+    entries = {
+        "showcase.mp4": b"test media",
+        "showcase.srt": captions(rows).encode(),
+        "showcase.vtt": captions(rows, web=True).encode(),
+    }
+    report = {
+        "schema_version": 1, "voice": voice, "simulated": simulated, "shots": rows,
+        "summary": {"shot_count": 1, "simulated_shot_count": int(simulated),
+                    "duration_seconds": seconds},
+        "artifacts": {name: {"bytes": len(data), "sha256": sha256(data).hexdigest()}
+                      for name, data in entries.items()},
+    }
+    entries["review.json"] = json.dumps(report).encode()
+    entries["review.html"] = render_review(summarize_review(report)).encode()
+    return entries
+
+
+def test_read_edition_validates_counts_and_inventory(tmp_path):
+    from showcase.agents.portable_release import read_edition
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        summary, inventory = read_edition(bundle, "")
+        assert summary["duration_ms"] == 3000
+        assert inventory["showcase.mp4"]["bytes"] == len(entries["showcase.mp4"])
+    report = json.loads(entries["review.json"])
+    report["summary"]["shot_count"] = 2
+    entries["review.json"] = json.dumps(report).encode()
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        with pytest.raises(ValueError, match="summary disagrees"):
+            read_edition(bundle, "")
