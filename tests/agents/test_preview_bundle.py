@@ -106,3 +106,14 @@ def test_parse_review_accepts_text_without_a_job():
     assert parse_review('{"schema_version": 1}') == {"schema_version": 1}
     with pytest.raises(ValueError, match="Duplicate"):
         parse_review('{"schema_version": 1, "schema_version": 1}')
+
+
+
+def test_validate_inventory_without_files():
+    from showcase.agents.preview_bundle import PREVIEW_ARTIFACTS, validated_inventory
+
+    data = {name: {"bytes": 3, "sha256": "a" * 64} for name in PREVIEW_ARTIFACTS}
+    assert validated_inventory({"artifacts": data}) == data
+    data["showcase.mp4"]["bytes"] = True
+    with pytest.raises(ValueError, match="Invalid artifact metadata"):
+        validated_inventory({"artifacts": data})

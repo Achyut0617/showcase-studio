@@ -58,8 +58,8 @@ def verify_preview(folder: Path) -> dict:
     return verify_inventory(folder, load_review(folder))
 
 
-def verify_inventory(folder: Path, report: dict) -> dict:
-    """Check the inventory from an already-loaded report."""
+def validated_inventory(report: dict) -> dict:
+    """Validate artifact metadata independently of where media is stored."""
     expected = report.get("artifacts")
     if not isinstance(expected, dict) or set(expected) != set(PREVIEW_ARTIFACTS):
         raise ValueError("Preview report is missing its artifact inventory; export again")
@@ -70,6 +70,13 @@ def verify_inventory(folder: Path, report: dict) -> dict:
                 or not isinstance(entry["sha256"], str)
                 or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])):
             raise ValueError(f"Invalid artifact metadata for {name}")
+    return expected
+
+
+def verify_inventory(folder: Path, report: dict) -> dict:
+    """Check the inventory from an already-loaded report."""
+    expected = validated_inventory(report)
+    for name in PREVIEW_ARTIFACTS:
         try:
             actual = artifact_details(folder / name)
         except OSError as exc:
