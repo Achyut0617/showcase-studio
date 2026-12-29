@@ -1,6 +1,9 @@
 """Inspect a shared Showcase ZIP without the sender's job or extracting any files."""
 
+import hmac
+import re
 import zipfile
+from pathlib import Path
 
 from showcase.agents.captions import captions
 from showcase.agents.preview_bundle import parse_review, validated_inventory
@@ -9,6 +12,7 @@ from showcase.agents.release_check import (
     RELEASE_FILES,
     check_member,
     checked_members,
+    scan_archive,
     verify_member,
 )
 from showcase.agents.review_page import render_review
@@ -85,3 +89,37 @@ def check_highlight(main: dict, highlight: dict) -> None:
         candidate = tuple(shot[key] for key in keys)
         if not any(original == candidate for original in originals):
             raise ValueError("Highlight shots are not an ordered subset of the main edition")
+
+
+
+def verify_package(path: Path, *, expected_sha256: str | None = None) -> dict:
+    """Check internal consistency, optionally matching an independently shared hash."""
+    if expected_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("Expected a 64-character hexadecimal SHA-256")
+
+    def check(bundle: zipfile.ZipFile) -> dict:
+        prefixes = package_editions(bundle)
+        reviews = {prefix: verify_edition(bundle, prefix) for prefix in prefixes}
+        if "highlight/" in reviews:
+            check_highlight(reviews[""], reviews["highlight/"])
+        return {
+            ("highlight" if prefix else "main"): {
+                key: review[key] for key in (
+                    "voice", "duration_ms", "shot_count", "simulated_shot_count",
+                )
+            }
+            for prefix, review in reviews.items()
+        }
+
+    details, summaries = scan_archive(path, check)
+    if expected_sha256 is not None and not hmac.compare_digest(
+        details["sha256"], expected_sha256.lower(),
+    ):
+        raise ValueError("Release archive SHA-256 does not match the supplied digest")
+    return {
+        "archive": str(path),
+        **details,
+        "editions": summaries,
+        "expected_sha256_matched": expected_sha256 is not None,
+        "approval_verified": False,
+    }

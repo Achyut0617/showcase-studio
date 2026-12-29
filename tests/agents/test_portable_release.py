@@ -163,3 +163,22 @@ def test_highlight_must_reuse_main_shots_in_order():
         check_highlight(main, {**highlight, "duration_ms": 60001})
     with pytest.raises(ValueError, match="voice"):
         check_highlight(main, {**highlight, "voice": "espeak-ng"})
+
+
+
+def test_verify_package_distinguishes_consistency_from_hash_match(tmp_path):
+    from showcase.agents.portable_release import verify_package
+
+    archive = tmp_path / "portable.zip"
+    write_zip(archive, edition_entries())
+    result = verify_package(archive)
+    assert result["editions"]["main"]["shot_count"] == 1
+    assert result["approval_verified"] is False
+    assert result["expected_sha256_matched"] is False
+    assert verify_package(archive, expected_sha256=result["sha256"].upper())[
+        "expected_sha256_matched"
+    ] is True
+    with pytest.raises(ValueError, match="does not match"):
+        verify_package(archive, expected_sha256="0" * 64)
+    with pytest.raises(ValueError, match="64-character"):
+        verify_package(archive, expected_sha256="short")
