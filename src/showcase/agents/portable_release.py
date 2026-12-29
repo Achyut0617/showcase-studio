@@ -2,6 +2,7 @@
 
 import zipfile
 
+from showcase.agents.captions import captions
 from showcase.agents.preview_bundle import parse_review, validated_inventory
 from showcase.agents.preview_review import summarize_review
 from showcase.agents.release_check import (
@@ -59,4 +60,9 @@ def verify_edition(bundle: zipfile.ZipFile, prefix: str) -> dict:
     review, inventory = read_edition(bundle, prefix)
     for name, expected in inventory.items():
         verify_member(bundle, bundle.getinfo(prefix + name), expected)
+    for ext in ("srt", "vtt"):
+        name = f"{prefix}showcase.{ext}"
+        actual = read_text_member(bundle, name).replace("\r\n", "\n")
+        if actual != captions(review["shots"], web=ext == "vtt"):
+            raise ValueError(f"Captions disagree with reviewed shots: {name}")
     return review

@@ -110,3 +110,22 @@ def test_verify_edition_checks_media_even_when_zip_crc_is_valid(tmp_path):
     with zipfile.ZipFile(archive) as bundle:
         with pytest.raises(ValueError, match="checksum changed: showcase.mp4"):
             verify_edition(bundle, "")
+
+
+
+def test_verify_edition_rejects_captions_even_with_updated_manifest(tmp_path):
+    from showcase.agents.portable_release import verify_edition
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    changed = b"incorrect subtitles"
+    entries["showcase.srt"] = changed
+    report = json.loads(entries["review.json"])
+    report["artifacts"]["showcase.srt"] = {
+        "bytes": len(changed), "sha256": sha256(changed).hexdigest(),
+    }
+    entries["review.json"] = json.dumps(report).encode()
+    write_zip(archive, entries)
+    with zipfile.ZipFile(archive) as bundle:
+        with pytest.raises(ValueError, match="Captions disagree"):
+            verify_edition(bundle, "")
