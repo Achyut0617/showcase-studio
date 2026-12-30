@@ -129,14 +129,13 @@ def verify_bundle(bundle: zipfile.ZipFile, max_unpacked_bytes: int) -> dict:
     }
 
 
-def verify_package(
-    path: Path, *, expected_sha256: str | None = None,
-    max_unpacked_bytes: int = DEFAULT_MAX_UNPACKED_BYTES,
-) -> dict:
-    """Check internal consistency, optionally matching an independently shared hash."""
+def validate_expected_digest(expected_sha256: str | None) -> None:
     if expected_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected a 64-character hexadecimal SHA-256")
-    details, summaries = scan_archive(path, lambda bundle: verify_bundle(bundle, max_unpacked_bytes))
+
+
+def package_result(path: Path, details: dict, summaries: dict, expected_sha256: str | None) -> dict:
+    """Give verification and extraction the same archive trust claims."""
     if expected_sha256 is not None and not hmac.compare_digest(
         details["sha256"], expected_sha256.lower(),
     ):
@@ -148,3 +147,15 @@ def verify_package(
         "expected_sha256_matched": expected_sha256 is not None,
         "approval_verified": False,
     }
+
+
+def verify_package(
+    path: Path, *, expected_sha256: str | None = None,
+    max_unpacked_bytes: int = DEFAULT_MAX_UNPACKED_BYTES,
+) -> dict:
+    """Check internal consistency, optionally matching an independently shared hash."""
+    validate_expected_digest(expected_sha256)
+    details, summaries = scan_archive(
+        path, lambda bundle: verify_bundle(bundle, max_unpacked_bytes),
+    )
+    return package_result(path, details, summaries, expected_sha256)
