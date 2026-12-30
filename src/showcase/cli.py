@@ -16,7 +16,7 @@ from showcase.agents.demo.stage import DEMO_PLAN_PAGE, DEMO_SCRIPT, PlanDemoStag
 from showcase.agents.demo.validate import problems as demo_problems
 from showcase.agents.docs.writer import DocsError, WriteDocsStage
 from showcase.agents.export import export_video, preflight_preview
-from showcase.agents.portable_release import verify_package
+from showcase.agents.portable_release import DEFAULT_MAX_UNPACKED_BYTES, verify_package
 from showcase.agents.preview_bundle import verify_preview
 from showcase.agents.preview_review import inspect_preview
 from showcase.agents.production import editions
@@ -263,6 +263,16 @@ def _default_jobs_dir() -> Path:
     return Path(os.environ.get("SHOWCASE_JOBS_DIR") or "jobs")
 
 
+def _positive_mib(value: str) -> int:
+    try:
+        mib = int(value)
+    except ValueError:
+        mib = 0
+    if mib <= 0:
+        raise argparse.ArgumentTypeError("expected a positive whole number of MiB")
+    return mib * 1024 * 1024
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="showcase", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -330,6 +340,10 @@ def _parser() -> argparse.ArgumentParser:
     package.add_argument("archive", type=Path)
     package.add_argument("--sha256", help="expected SHA-256 received separately from the sender")
     package.add_argument("--json", action="store_true", help="print package results as JSON")
+    package.add_argument(
+        "--max-unpacked-mib", type=_positive_mib, default=DEFAULT_MAX_UNPACKED_BYTES,
+        help="maximum total decompressed size in MiB (default: 1024)",
+    )
     upload = sub.add_parser("upload-youtube", help="upload the approved walkthrough privately")
     upload.add_argument("job_dir", type=Path)
     upload.add_argument("--token-file", type=Path, required=True)
@@ -380,12 +394,16 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "voice":
             return voice.run(args)
         elif args.command == "verify-package":
-            details = verify_package(args.archive, expected_sha256=args.sha256)
+            details = verify_package(
+                args.archive, expected_sha256=args.sha256,
+                max_unpacked_bytes=args.max_unpacked_mib,
+            )
             if args.json:
                 print(json.dumps(details, indent=2))
             else:
                 print("package internally consistent (original job approval not checked)")
                 print(f"SHA-256: {details['sha256']}")
+                print(f"{details['file_count']} files, {details['unpacked_bytes']} unpacked bytes")
                 if details["expected_sha256_matched"]:
                     print("matches supplied SHA-256")
                 for name, edition in details["editions"].items():

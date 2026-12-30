@@ -232,3 +232,17 @@ def test_verify_package_reports_uncompressed_size_and_file_count(tmp_path):
     assert result["unpacked_bytes"] == size
     assert result["file_count"] == len(entries)
     assert result["bytes"] == archive.stat().st_size
+
+
+def test_verify_package_cli_size_limit(tmp_path, capsys):
+    from showcase.cli import main
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    entries["showcase.mp4"] = b"x" * (1024 * 1024)
+    write_zip(archive, entries)
+    assert main(["verify-package", str(archive), "--max-unpacked-mib", "1"]) == 2
+    assert "unpacked size limit" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exc:
+        main(["verify-package", str(archive), "--max-unpacked-mib", "0"])
+    assert exc.value.code == 2
