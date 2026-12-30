@@ -206,6 +206,15 @@ def test_real_narrated_walkthrough_and_highlight(job):
     assert portable["expected_sha256_matched"]
     assert portable["editions"]["main"]["duration_ms"] > 60000
     assert portable["editions"]["highlight"]["duration_ms"] <= 60000
+    destination = job.path / "received"
+    assert main(["unpack-package", str(archive), str(destination),
+                 "--sha256", verified["sha256"]]) == 0
+    for original, received in ((folder, destination), (short, destination / "highlight")):
+        assert inspect_preview(original) == inspect_preview(received)
+        production.inspect_video(
+            received / "showcase.mp4", inspect_preview(received)["duration_ms"] / 1000,
+        )
+        production._decode(received / "showcase.mp4", silent=False)
     # A ZIP can be readable but still contain unreviewed bytes.
     tampered = archive.with_suffix(".new")
     with zipfile.ZipFile(archive) as original, zipfile.ZipFile(tampered, "w") as changed:
@@ -331,3 +340,26 @@ def test_status_distinguishes_packaged_and_missing_release(reviewed, capsys):
     assert "local release missing" in capsys.readouterr().out
     assert main(["status", str(reviewed.path), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["release"]["present"] is False
+
+
+@pytest.mark.skipif(not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")),
+                    reason="needs FFmpeg and FFprobe")
+def test_real_silent_package_recipient_roundtrip(job, capsys):
+    assert main(["resume", str(job.path), "--voice", "silent"]) == 0
+    job = Job.load(job.path)
+    assert job.status_of("review") == "done"
+    approve(job)
+    assert run_job(job, default_stages()) == "done"
+    archive, = job.publish_dir().glob("*.zip")
+    capsys.readouterr()
+    assert main(["verify-package", str(archive), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    destination = job.path / "received"
+    assert main(["unpack-package", str(archive), str(destination),
+                 "--sha256", result["sha256"], "--json"]) == 0
+    received = json.loads(capsys.readouterr().out)
+    assert received["expected_sha256_matched"]
+    assert inspect_preview(destination) == inspect_preview(preview_folder(job))
+    review = inspect_preview(destination)
+    production.inspect_video(destination / "showcase.mp4", review["duration_ms"] / 1000)
+    production._decode(destination / "showcase.mp4", silent=True)
