@@ -219,3 +219,16 @@ def test_package_budget_is_checked_before_decompression(tmp_path, monkeypatch):
     for bad in (0, -1, True, 1.5):
         with pytest.raises(ValueError, match="positive integer"):
             portable_release.verify_package(archive, max_unpacked_bytes=bad)
+
+
+def test_verify_package_reports_uncompressed_size_and_file_count(tmp_path):
+    from showcase.agents.portable_release import verify_package
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    write_zip(archive, entries)
+    size = sum(map(len, entries.values()))
+    result = verify_package(archive, max_unpacked_bytes=size)
+    assert result["unpacked_bytes"] == size
+    assert result["file_count"] == len(entries)
+    assert result["bytes"] == archive.stat().st_size

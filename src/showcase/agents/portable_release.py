@@ -118,17 +118,21 @@ def verify_package(
 
     def check(bundle: zipfile.ZipFile) -> dict:
         prefixes = package_editions(bundle)
-        check_package_budget(bundle, max_unpacked_bytes)
+        unpacked = check_package_budget(bundle, max_unpacked_bytes)
         reviews = {prefix: verify_edition(bundle, prefix) for prefix in prefixes}
         if "highlight/" in reviews:
             check_highlight(reviews[""], reviews["highlight/"])
         return {
-            ("highlight" if prefix else "main"): {
+            "file_count": len(bundle.infolist()),
+            "unpacked_bytes": unpacked,
+            "editions": {
+                ("highlight" if prefix else "main"): {
                 key: review[key] for key in (
                     "voice", "duration_ms", "shot_count", "simulated_shot_count",
                 )
             }
-            for prefix, review in reviews.items()
+                for prefix, review in reviews.items()
+            },
         }
 
     details, summaries = scan_archive(path, check)
@@ -139,7 +143,7 @@ def verify_package(
     return {
         "archive": str(path),
         **details,
-        "editions": summaries,
+        **summaries,
         "expected_sha256_matched": expected_sha256 is not None,
         "approval_verified": False,
     }
