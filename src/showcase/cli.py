@@ -1,6 +1,6 @@
 """Command line: showcase run | resume | status | approve | reset | list | docs | stages | doctor
 | export | verify-preview | inspect-preview | review-preview | verify-release
-| verify-package | upload-youtube | voice."""
+| verify-package | unpack-package | upload-youtube | voice."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from showcase.agents.record.stage import CLIPS_MANIFEST, RecordStage
 from showcase.agents.release import release_path, upload_youtube, verify_release
 from showcase.agents.review_page import write_review_page
 from showcase.agents.runner.stage import RUN_REPORT
+from showcase.agents.unpack_release import unpack_package
 from showcase.core.doctor import report as doctor_report
 from showcase.core.doctor import report_json as doctor_json
 from showcase.core.doctor import run_checks
@@ -344,6 +345,15 @@ def _parser() -> argparse.ArgumentParser:
         "--max-unpacked-mib", type=_positive_mib, default=DEFAULT_MAX_UNPACKED_BYTES,
         help="maximum total decompressed size in MiB (default: 1024)",
     )
+    unpack = sub.add_parser("unpack-package", help="verify a shared ZIP into a new review folder")
+    unpack.add_argument("archive", type=Path)
+    unpack.add_argument("destination", type=Path)
+    unpack.add_argument("--sha256", help="expected SHA-256 received separately from the sender")
+    unpack.add_argument("--json", action="store_true", help="print unpack results as JSON")
+    unpack.add_argument(
+        "--max-unpacked-mib", type=_positive_mib, default=DEFAULT_MAX_UNPACKED_BYTES,
+        help="maximum total decompressed size in MiB (default: 1024)",
+    )
     upload = sub.add_parser("upload-youtube", help="upload the approved walkthrough privately")
     upload.add_argument("job_dir", type=Path)
     upload.add_argument("--token-file", type=Path, required=True)
@@ -410,6 +420,20 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {name}: {edition['duration_ms'] / 1000:.2f}s, "
                           f"{edition['shot_count']} shots "
                           f"({edition['simulated_shot_count']} simulated)")
+        elif args.command == "unpack-package":
+            details = unpack_package(
+                args.archive, args.destination, expected_sha256=args.sha256,
+                max_unpacked_bytes=args.max_unpacked_mib,
+            )
+            if args.json:
+                print(json.dumps(details, indent=2))
+            else:
+                print("package unpacked (original job approval not checked)")
+                print(f"SHA-256: {details['sha256']}")
+                if details["expected_sha256_matched"]:
+                    print("matches supplied SHA-256")
+                for name, page in details["review_pages"].items():
+                    print(f"  {name} review: {page}")
         elif args.command == "verify-preview":
             details = verify_preview(args.preview_dir)
             print(f"preview verified: {len(details)} files in {args.preview_dir}")
