@@ -161,3 +161,37 @@ def test_scan_archive_returns_result_and_digest(tmp_path):
     details, members = scan_archive(path, lambda bundle: bundle.namelist())
     assert details == artifact_details(path)
     assert members == ["a"]
+
+
+def test_scan_archive_refuses_symlink_to_original(tmp_path):
+    from showcase.agents.release_check import scan_archive
+
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("a", b"hello")
+    alias = tmp_path / "alias.zip"
+    try:
+        alias.symlink_to(path)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ValueError, match="not a regular file"):
+        scan_archive(alias, lambda bundle: None)
+
+
+def test_scan_detects_in_place_change_even_if_mtime_restored(tmp_path):
+    import os
+
+    from showcase.agents.release_check import scan_archive
+
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("a", b"hello")
+    old = path.stat()
+
+    def mutate(bundle):
+        with path.open("r+b") as stream:
+            stream.write(b"XX")
+        os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
+
+    with pytest.raises(ValueError, match="changed during verification"):
+        scan_archive(path, mutate)

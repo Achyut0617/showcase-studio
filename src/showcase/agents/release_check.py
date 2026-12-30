@@ -88,21 +88,30 @@ def verify_archive(path: Path, expected: dict) -> dict:
     return details
 
 
+def _identity(info: os.stat_result) -> tuple:
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
 def scan_archive(path: Path, check: Callable[[zipfile.ZipFile], object]) -> tuple[dict, object]:
     """Run a read-only check and fingerprint the same open ZIP."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Release archive missing or not a regular file")
     try:
-        with path.open("rb") as stream:
+        original = path.lstat()
+        if not stat.S_ISREG(original.st_mode):
+            raise ValueError("Release archive missing or not a regular file")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
             before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or _identity(before) != _identity(original):
+                raise ValueError("Release archive changed during verification")
             with zipfile.ZipFile(stream) as bundle:
                 result = check(bundle)
             stream.seek(0)
             digest = file_digest(stream, "sha256").hexdigest()
-            after = path.stat()
-            if (before.st_size, before.st_mtime_ns, before.st_ino, before.st_dev) != (
-                after.st_size, after.st_mtime_ns, after.st_ino, after.st_dev,
-            ):
+            after = path.lstat()
+            if (not stat.S_ISREG(after.st_mode)
+                    or _identity(before) != _identity(after)
+                    or _identity(before) != _identity(os.fstat(stream.fileno()))):
                 raise ValueError("Release archive changed during verification")
             return {"bytes": before.st_size, "sha256": digest}, result
     except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError,
