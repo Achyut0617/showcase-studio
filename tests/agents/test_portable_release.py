@@ -53,22 +53,25 @@ def test_read_text_member_is_bounded_and_utf8(tmp_path, monkeypatch):
 
 
 
-def edition_entries(*, voice="silent", seconds=3, text="Synthetic demo", simulated=False):
+def edition_entries(*, voice="silent", seconds=3, text="Synthetic demo", simulated=False,
+                    rows=None, media=b"test media"):
     from showcase.agents.captions import captions
     from showcase.agents.preview_review import summarize_review
     from showcase.agents.review_page import render_review
 
-    rows = [{"chapter": "Intro", "kind": "title", "text": text,
-             "seconds": seconds, "simulated": simulated, "missing": False}]
+    if rows is None:
+        rows = [{"chapter": "Intro", "kind": "title", "text": text,
+                 "seconds": seconds, "simulated": simulated, "missing": False}]
+    simulated_count = sum(row["simulated"] for row in rows)
     entries = {
-        "showcase.mp4": b"test media",
+        "showcase.mp4": media,
         "showcase.srt": captions(rows).encode(),
         "showcase.vtt": captions(rows, web=True).encode(),
     }
     report = {
-        "schema_version": 1, "voice": voice, "simulated": simulated, "shots": rows,
-        "summary": {"shot_count": 1, "simulated_shot_count": int(simulated),
-                    "duration_seconds": seconds},
+        "schema_version": 1, "voice": voice, "simulated": bool(simulated_count), "shots": rows,
+        "summary": {"shot_count": len(rows), "simulated_shot_count": simulated_count,
+                    "duration_seconds": sum(row["seconds"] for row in rows)},
         "artifacts": {name: {"bytes": len(data), "sha256": sha256(data).hexdigest()}
                       for name, data in entries.items()},
     }
@@ -246,3 +249,27 @@ def test_verify_package_cli_size_limit(tmp_path, capsys):
     with pytest.raises(SystemExit) as exc:
         main(["verify-package", str(archive), "--max-unpacked-mib", "0"])
     assert exc.value.code == 2
+
+
+def highlight_package_entries():
+    rows = [
+        {"chapter": "Intro", "kind": "title", "text": text,
+         "seconds": 25, "simulated": text == "Simulated", "missing": False}
+        for text in ("First", "Simulated", "Last")
+    ]
+    main = edition_entries(rows=rows)
+    highlight = edition_entries(rows=[rows[0], rows[2]])
+    return {**main, **{f"highlight/{name}": value for name, value in highlight.items()}}
+
+
+def test_full_highlight_package_reports_both_editions(tmp_path):
+    from showcase.agents.portable_release import verify_package
+
+    archive = tmp_path / "portable.zip"
+    write_zip(archive, highlight_package_entries())
+    result = verify_package(archive)
+    assert result["file_count"] == 10
+    assert result["editions"]["main"]["duration_ms"] == 75000
+    assert result["editions"]["main"]["simulated_shot_count"] == 1
+    assert result["editions"]["highlight"]["duration_ms"] == 50000
+    assert result["editions"]["highlight"]["simulated_shot_count"] == 0
