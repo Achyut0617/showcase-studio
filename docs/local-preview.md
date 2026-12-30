@@ -75,7 +75,10 @@ contain exactly the expected files; that media hash and size match the embedded
 reports; that captions and the HTML review match the generated timeline and
 installed page template; and that highlights are ordered whole shots under
 the duration limit. It rejects unsafe archive members without extracting them.
-Text metadata is limited to 8 MiB per member. Use the matching Studio version
+Text metadata is limited to 8 MiB per member. Total uncompressed content is
+limited to 1024 MiB by default. JSON results show the compressed archive size,
+unpacked byte count and file count. Use `--max-unpacked-mib 2048` only if you
+expect a larger trusted release. Use the matching Studio version
 if a package was generated using an older review template.
 
 Without a separately supplied trustworthy SHA-256, this is a consistency check,
@@ -84,6 +87,26 @@ authenticate the sender or certify the content. It does not decode the video.
 Send the SHA-256 printed by `showcase verify-release JOB` separately through
 an already trusted channel. Do not open an untrusted ZIP or its HTML just because
 it contains a review report.
+
+To prepare a local review directory after those checks:
+
+```bash
+showcase unpack-package path/to/preview.zip received-review --sha256 EXPECTED_DIGEST
+showcase unpack-package path/to/preview.zip another-review --json
+make unpack-package ZIP=path/to/preview.zip DEST=received-review
+```
+
+The destination must not exist; its parent must exist. The command verifies
+the same open archive, stages only the known review files, checks a supplied
+digest before publishing, then copies them into a new folder. It never invokes
+the ZIP's extraction methods, follows archive symlinks, starts playback or
+runs source code. Under ordinary I/O failures or interrupts it cleans up its
+own partial output. Choose a locally controlled destination and allow room for
+both staging and the final copy; one GiB of unpacked content can temporarily
+need two GiB of free space. After success, open the printed `review.html`
+(and `highlight/review.html` if included) if you trust the source. Neither
+verifying nor unpacking authenticates the sender or decodes the media.
+
 
 If the ZIP is missing or damaged but the preview is unchanged, run
 `showcase reset JOB --from publish`, approve again after inspecting the

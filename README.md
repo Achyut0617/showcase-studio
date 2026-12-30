@@ -70,6 +70,9 @@ jobs/<project>-<YYYYMMDD-HHMMSS>/
 
 Run `showcase verify-package RELEASE.zip` to check a received release without the
 original job. Use `--sha256` with a separately supplied digest for comparison.
+Run `showcase unpack-package RELEASE.zip received-review` to create a new local
+review folder only after checking the package. Both commands bound unpacked
+size and do not authenticate the sender or decode the video.
 See [the local preview guide](docs/local-preview.md).
 
 ## Quick start

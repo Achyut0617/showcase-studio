@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Release integrity
+- Verify and unpack a received ZIP into a new private review directory with
+  `unpack-package`, optional sender digest comparison, and rollback on copy errors.
+- Show member counts and total uncompressed bytes; bound recipient decompression
+  to 1024 MiB by default, with an explicit override for larger trusted releases.
+- Detect archive replacement or mutation while checking the open file.
 - Let recipients check shared ZIPs without the original job via `verify-package`.
 - Validate captions, review pages and whole-shot highlights against embedded reports;
   optionally compare an independently supplied archive SHA-256.
