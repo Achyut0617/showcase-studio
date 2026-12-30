@@ -4,7 +4,11 @@ import zipfile
 import pytest
 
 from showcase.agents import unpack_release
-from tests.agents.test_portable_release import write_zip
+from tests.agents.test_portable_release import (
+    edition_entries,
+    highlight_package_entries,
+    write_zip,
+)
 
 
 def test_copy_member_streams_and_refuses_overwrite(tmp_path, monkeypatch):
@@ -63,3 +67,36 @@ def test_publish_failure_rolls_back_partial_output(tmp_path, monkeypatch):
             staged, destination, ["showcase.mp4", "highlight/showcase.mp4"],
         )
     assert not destination.exists()
+
+
+@pytest.mark.parametrize("highlight", [False, True])
+def test_unpack_creates_exact_review_bundle(tmp_path, highlight):
+    from showcase.agents.portable_release import verify_package
+    from showcase.agents.preview_review import inspect_preview
+
+    archive = tmp_path / "release.zip"
+    entries = highlight_package_entries() if highlight else edition_entries()
+    write_zip(archive, entries)
+    destination = tmp_path / "review"
+    digest = verify_package(archive)["sha256"]
+    result = unpack_release.unpack_package(archive, destination, expected_sha256=digest)
+    assert result["expected_sha256_matched"] and not result["approval_verified"]
+    assert result["file_count"] == len(entries)
+    assert {p.relative_to(destination).as_posix(): p.read_bytes()
+            for p in destination.rglob("*") if p.is_file()} == entries
+    assert inspect_preview(destination)["shot_count"] == (3 if highlight else 1)
+    assert result["review_pages"]["main"] == str(destination / "review.html")
+    if highlight:
+        assert inspect_preview(destination / "highlight")["shot_count"] == 2
+        assert result["review_pages"]["highlight"] == str(destination / "highlight/review.html")
+    assert not list(tmp_path.glob(".showcase-unpack-*"))
+
+
+def test_digest_mismatch_never_exposes_unpacked_files(tmp_path):
+    archive = tmp_path / "release.zip"
+    write_zip(archive, edition_entries())
+    destination = tmp_path / "review"
+    with pytest.raises(ValueError, match="does not match"):
+        unpack_release.unpack_package(archive, destination, expected_sha256="0" * 64)
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".showcase-unpack-*"))
