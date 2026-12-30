@@ -100,3 +100,61 @@ def test_digest_mismatch_never_exposes_unpacked_files(tmp_path):
         unpack_release.unpack_package(archive, destination, expected_sha256="0" * 64)
     assert not destination.exists()
     assert not list(tmp_path.glob(".showcase-unpack-*"))
+
+
+@pytest.mark.parametrize("extra", ["../escape", "highlight/review.html", "/absolute"])
+def test_unpack_refuses_unexpected_paths_without_writing(tmp_path, extra):
+    archive = tmp_path / "release.zip"
+    write_zip(archive, {**edition_entries(), extra: b"unsafe"})
+    destination = tmp_path / "review"
+    with pytest.raises(ValueError, match="inventory differs"):
+        unpack_release.unpack_package(archive, destination)
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".showcase-unpack-*"))
+    assert not (tmp_path / "escape").exists()
+
+
+def test_unpack_never_overwrites_destination_or_follows_symlink(tmp_path):
+    archive = tmp_path / "release.zip"
+    write_zip(archive, edition_entries())
+    destination = tmp_path / "review"
+    destination.mkdir()
+    with pytest.raises(ValueError, match="already exists"):
+        unpack_release.unpack_package(archive, destination)
+    assert not list(destination.iterdir())
+    alias = tmp_path / "alias"
+    try:
+        alias.symlink_to(destination, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ValueError, match="already exists"):
+        unpack_release.unpack_package(archive, alias)
+    assert not list(destination.iterdir())
+
+
+def test_unpack_respects_size_budget_and_existing_parent(tmp_path):
+    archive = tmp_path / "release.zip"
+    write_zip(archive, edition_entries())
+    destination = tmp_path / "review"
+    with pytest.raises(ValueError, match="unpacked size limit"):
+        unpack_release.unpack_package(archive, destination, max_unpacked_bytes=1)
+    with pytest.raises(ValueError, match="parent must already exist"):
+        unpack_release.unpack_package(archive, destination / "nested")
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".showcase-unpack-*"))
+
+
+def test_unpack_staging_failure_cleans_up(tmp_path, monkeypatch):
+    archive = tmp_path / "release.zip"
+    write_zip(archive, edition_entries())
+    destination = tmp_path / "review"
+
+    def fail(bundle, entry, path):
+        path.write_bytes(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(unpack_release, "copy_member", fail)
+    with pytest.raises(ValueError, match="disk full"):
+        unpack_release.unpack_package(archive, destination)
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".showcase-unpack-*"))
