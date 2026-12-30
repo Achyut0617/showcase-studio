@@ -191,3 +191,14 @@ def test_unpack_cli_plain_output_is_actionable(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "original job approval not checked" in output
     assert str(destination / "review.html") in output
+
+
+def test_unpack_interrupt_does_not_suggest_job_resume(tmp_path, capsys, monkeypatch):
+    from showcase import cli
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "unpack_package", interrupt)
+    assert cli.main(["unpack-package", "release.zip", str(tmp_path / "review")]) == 130
+    assert "Retry the command" in capsys.readouterr().err

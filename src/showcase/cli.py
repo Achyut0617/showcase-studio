@@ -504,6 +504,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
+        if args.command in {"verify-package", "unpack-package"}:
+            print("Package check interrupted. Retry the command when ready.", file=sys.stderr)
+            return 130
         if args.command == "upload-youtube":
             print("Upload interrupted. Check YouTube Studio and the pending receipt "
                   "before retrying.", file=sys.stderr)
