@@ -200,3 +200,22 @@ def test_verify_package_cli_does_not_need_original_job(tmp_path, capsys):
     assert main(["verify-package", str(archive), "--sha256", "0" * 64, "--json"]) == 2
     out = capsys.readouterr()
     assert "does not match" in out.err and not out.out
+
+
+def test_package_budget_is_checked_before_decompression(tmp_path, monkeypatch):
+    from showcase.agents import portable_release
+
+    archive = tmp_path / "portable.zip"
+    entries = edition_entries()
+    write_zip(archive, entries)
+    limit = sum(map(len, entries.values()))
+
+    def unexpected(*args):
+        pytest.fail("metadata read before applying size budget")
+
+    monkeypatch.setattr(portable_release, "read_edition", unexpected)
+    with pytest.raises(ValueError, match="unpacked size limit"):
+        portable_release.verify_package(archive, max_unpacked_bytes=limit - 1)
+    for bad in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            portable_release.verify_package(archive, max_unpacked_bytes=bad)

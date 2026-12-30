@@ -30,6 +30,22 @@ def package_editions(bundle: zipfile.ZipFile) -> tuple[str, ...]:
 
 
 MAX_TEXT_BYTES = 8 * 1024 * 1024
+DEFAULT_MAX_UNPACKED_BYTES = 1024 * 1024 * 1024
+
+
+def check_package_budget(bundle: zipfile.ZipFile, max_unpacked_bytes: int) -> int:
+    """Bound decompression work before reading any member data."""
+    if type(max_unpacked_bytes) is not int or max_unpacked_bytes <= 0:
+        raise ValueError("Unpacked size limit must be a positive integer")
+    total = 0
+    for entry in bundle.infolist():
+        check_member(entry)
+        total += entry.file_size
+        if total > max_unpacked_bytes:
+            raise ValueError(
+                f"Release exceeds unpacked size limit of {max_unpacked_bytes} bytes"
+            )
+    return total
 
 
 def read_text_member(bundle: zipfile.ZipFile, name: str) -> str:
@@ -92,13 +108,17 @@ def check_highlight(main: dict, highlight: dict) -> None:
 
 
 
-def verify_package(path: Path, *, expected_sha256: str | None = None) -> dict:
+def verify_package(
+    path: Path, *, expected_sha256: str | None = None,
+    max_unpacked_bytes: int = DEFAULT_MAX_UNPACKED_BYTES,
+) -> dict:
     """Check internal consistency, optionally matching an independently shared hash."""
     if expected_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected a 64-character hexadecimal SHA-256")
 
     def check(bundle: zipfile.ZipFile) -> dict:
         prefixes = package_editions(bundle)
+        check_package_budget(bundle, max_unpacked_bytes)
         reviews = {prefix: verify_edition(bundle, prefix) for prefix in prefixes}
         if "highlight/" in reviews:
             check_highlight(reviews[""], reviews["highlight/"])
