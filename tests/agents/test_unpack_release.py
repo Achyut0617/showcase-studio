@@ -158,3 +158,36 @@ def test_unpack_staging_failure_cleans_up(tmp_path, monkeypatch):
         unpack_release.unpack_package(archive, destination)
     assert not destination.exists()
     assert not list(tmp_path.glob(".showcase-unpack-*"))
+
+
+def test_unpack_cli_reports_review_paths_and_never_overwrites(tmp_path, capsys):
+    import json
+
+    from showcase.cli import main
+
+    archive = tmp_path / "release.zip"
+    write_zip(archive, highlight_package_entries())
+    destination = tmp_path / "review"
+    assert main(["unpack-package", str(archive), str(destination), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["review_pages"]["main"] == str(destination / "review.html")
+    assert result["review_pages"]["highlight"] == str(destination / "highlight/review.html")
+    assert main(["unpack-package", str(archive), str(destination)]) == 2
+    out = capsys.readouterr()
+    assert "already exists" in out.err and not out.out
+    other = tmp_path / "other"
+    assert main(["unpack-package", str(archive), str(other), "--sha256", "0" * 64]) == 2
+    assert not other.exists()
+    assert "does not match" in capsys.readouterr().err
+
+
+def test_unpack_cli_plain_output_is_actionable(tmp_path, capsys):
+    from showcase.cli import main
+
+    archive = tmp_path / "release.zip"
+    write_zip(archive, edition_entries())
+    destination = tmp_path / "review"
+    assert main(["unpack-package", str(archive), str(destination)]) == 0
+    output = capsys.readouterr().out
+    assert "original job approval not checked" in output
+    assert str(destination / "review.html") in output
