@@ -108,6 +108,27 @@ def check_highlight(main: dict, highlight: dict) -> None:
 
 
 
+def verify_bundle(bundle: zipfile.ZipFile, max_unpacked_bytes: int) -> dict:
+    """Validate the exact open archive before any recipient file is written."""
+    prefixes = package_editions(bundle)
+    unpacked = check_package_budget(bundle, max_unpacked_bytes)
+    reviews = {prefix: verify_edition(bundle, prefix) for prefix in prefixes}
+    if "highlight/" in reviews:
+        check_highlight(reviews[""], reviews["highlight/"])
+    return {
+        "file_count": len(bundle.infolist()),
+        "unpacked_bytes": unpacked,
+        "editions": {
+            ("highlight" if prefix else "main"): {
+                key: review[key] for key in (
+                    "voice", "duration_ms", "shot_count", "simulated_shot_count",
+                )
+            }
+            for prefix, review in reviews.items()
+        },
+    }
+
+
 def verify_package(
     path: Path, *, expected_sha256: str | None = None,
     max_unpacked_bytes: int = DEFAULT_MAX_UNPACKED_BYTES,
@@ -115,27 +136,7 @@ def verify_package(
     """Check internal consistency, optionally matching an independently shared hash."""
     if expected_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected a 64-character hexadecimal SHA-256")
-
-    def check(bundle: zipfile.ZipFile) -> dict:
-        prefixes = package_editions(bundle)
-        unpacked = check_package_budget(bundle, max_unpacked_bytes)
-        reviews = {prefix: verify_edition(bundle, prefix) for prefix in prefixes}
-        if "highlight/" in reviews:
-            check_highlight(reviews[""], reviews["highlight/"])
-        return {
-            "file_count": len(bundle.infolist()),
-            "unpacked_bytes": unpacked,
-            "editions": {
-                ("highlight" if prefix else "main"): {
-                key: review[key] for key in (
-                    "voice", "duration_ms", "shot_count", "simulated_shot_count",
-                )
-            }
-                for prefix, review in reviews.items()
-            },
-        }
-
-    details, summaries = scan_archive(path, check)
+    details, summaries = scan_archive(path, lambda bundle: verify_bundle(bundle, max_unpacked_bytes))
     if expected_sha256 is not None and not hmac.compare_digest(
         details["sha256"], expected_sha256.lower(),
     ):
